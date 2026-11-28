@@ -162,9 +162,12 @@ parameter, one set of stages, the machine's baseline).
     November 27). The most recent year of every CME product is included in the data plan,
     as a one-time download, so the model is trained on many products over that year
     ([decision 42](#decisions)). Five more years are bought only if the one-year result
-    passes [the gate](plan.md#the-gate-is-it-promising). September 1, 2026 onward is held
+    passes [the gate](plan.md#the-gates). September 1, 2026 onward is held
     out for every product, and a few months of new data, downloaded just before live
-    trading, are the final test.
+    trading, are the final test. Checked November 28: the free year of ticks is a moving
+    window, and bars from 2010 are quoted at no cost
+    ([what the review found](plan.md#what-the-review-found)); what follows from that is
+    proposed in the plan and not decided.
 14. **Intraday first.** Positions are flat before each close. Holding across days comes as a
     switch beside it ([decision 40](#decisions)).
 15. **Scheduled news is an input:** a table of release times known in advance gives every
@@ -278,8 +281,9 @@ moved a set number of ATRs in favour ([named in the spec](yardstick-spec.md#name
 ## How results are judged
 
 Rewritten November 27, 2026, for one year of many products, before any product is added,
-so that no split is chosen after seeing a result. The full specification is step A4 of the
-[plan](plan.md#steps).
+so that no split is chosen after seeing a result. How a result on the long history of
+bars is judged is proposed in step 1.4 of the [plan](plan.md#steps) and frozen there
+before any such result is read.
 
 - **The unit of evidence is still the trade date.** Products trade on the same days and
   respond to the same news, so rows of different products on one date are not independent.
@@ -288,7 +292,7 @@ so that no split is chosen after seeing a result. The full specification is step
 - **Time is held out, not products** (Paul, November 27). *Development*: every product's
   rows from January 2 to August 31, 2026, walked forward by month (test months May to
   August). *Holdout*: September 1, 2026 onward, for every product, evaluated once, at
-  [the gate](plan.md#the-gate-is-it-promising). *Final test*: months of new data
+  [the gate to live trading](plan.md#the-gates). *Final test*: months of new data
   downloaded just before live trading, which nothing has seen.
 - **A claim needs more than one kind of market.** A result is reported pooled, by kind, by
   product, and for buys and sells apart. One good product, kind, or side is a lead, not a
@@ -306,12 +310,13 @@ so that no split is chosen after seeing a result. The full specification is step
 ## Build order
 
 The order of work, step by step, with what each step needs and when it is done, is the
-[working plan](plan.md). In short: make room for many products (check the new files,
-decide which product trains on which timeframe, store one-second values only where they
-are read, freeze how many products are judged); equity indices; energy and currencies; new
-information (the book between trades, the codes comparing price, RSI, and CVD); then
-[the gate](plan.md#the-gate-is-it-promising) that decides whether more years are bought.
-What is done is in the [build log](build-log.md).
+[working plan](plan.md), proposed on November 28 and not yet confirmed. In short: download
+the ticks while they are free and the bars from 2010; a path that feeds bars to the same
+stages; published rules with a known cause, measured after costs on the long history; the
+central signal and the decision model on that history; the entry and the replay against
+real books on the year of ticks; then one portfolio, paper trading, and a small live test,
+each behind a [gate](plan.md#the-gates) written beforehand. What is done is in the
+[build log](build-log.md).
 
 ### How a policy is evaluated
 

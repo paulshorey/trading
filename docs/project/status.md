@@ -1,6 +1,6 @@
 # Status
 
-Updated November 27, 2026. Read [AGENTS.md](../../AGENTS.md) first: the goal, the six-step
+Updated November 28, 2026. Read [AGENTS.md](../../AGENTS.md) first: the goal, the six-step
 process, and the rules. This page says where the work stands, what is next, and how to work
 here. Rewrite it at the end of each session; it is not a history.
 
@@ -36,8 +36,18 @@ over the free year, and the clock becomes an input
 ## Next
 
 The [working plan](plan.md) lists the steps in order, each written to be handed to an
-agent. Running now: the model with and without the dated market clocks (step 0.1).
-Nothing else starts until Paul confirms the plan.
+agent. It was rewritten on November 28 after a review and is proposed, not confirmed:
+nothing starts until Paul answers its [open decisions](plan.md#open-decisions).
+
+- **Bars from 2010 are quoted at no cost, and the free year of ticks is a moving window**
+  ([what the review found](plan.md#what-the-review-found)). The plan asks the slow
+  question, direction over hours, on sixteen years of bars, and keeps the year of ticks
+  for costs, fills, and the entry.
+- **Nothing is running.** The model with and without the dated market clocks (run 15)
+  stopped with an error after 95 minutes and has no result
+  ([step 0.4](plan.md#phase-0-this-week)).
+- **Time matters for one thing:** every day, a day of free ticks is lost for each product
+  not yet downloaded ([step 0.1](plan.md#phase-0-this-week)).
 
 ## Open questions for Paul
 
@@ -117,13 +127,15 @@ Ingestion, its failures, and adding files: [ingestion.md](ingestion.md).
 
 ## This machine
 
-- **Data:** one year of MBP-1 for GC and SI (2025-11-09 to 2026-11-05) in
-  `data/databento/mbp-1/`, 27 GB, gitignored.
+- **Data:** one year of MBP-1 in `data/databento/mbp-1/`, 185 GB, gitignored: GC and SI
+  (2025-11-09 to 2026-11-05, 27 GB, stored), and ES, NQ, YM, RTY, and PL (downloaded, not
+  stored).
 - **Database:** PostgreSQL 18 (Homebrew), database `trading`, 375 GB; migrations to `0017`;
   `ingest plan GC SI` reports every contract `current`.
 - **Baseline:** `~/tmp_trading/fingerprint-series.txt` has 1,020 lines. A rebuild by the
   same code must reproduce it.
-- **Model runs:** `research.run`; the latest yardstick run is 13. Models and each row's
+- **Model runs:** `research.run`; the latest finished yardstick run is 13 (14 and 15 did
+  not finish). Models and each row's
   forecasts are in `data/models/yardstick/run-<n>/`.
 - **Services:** UI on 4400 and API on 4401 under `~/git/local-dev`.
 - `DATABENTO_API_KEY` is exported by `~/.secrets.sh`; the code does not use it yet.

@@ -36,9 +36,14 @@ over the free year, and the clock becomes an input
 ## Next
 
 The [working plan](plan.md) lists the steps in order, each written to be handed to an
-agent. It was rewritten on November 28 after a review and is proposed, not confirmed:
-nothing starts until Paul answers its [open decisions](plan.md#open-decisions).
+agent. It was rewritten on November 28 after a review. Paul confirmed its direction the
+same day: bars are valid data, and only Paul downloads
+([decisions 44 and 45](roadmap.md#decisions)). Its periods and gates are still proposed
+([open decisions](plan.md#open-decisions)).
 
+- **First:** Paul downloads the bars ([step 0.1](plan.md#phase-0-this-week)). Then the
+  screen of every product ([step 2.0](plan.md#phase-2-which-markets-and-rules-with-a-known-cause))
+  says which markets are worth the work, before anything is bought.
 - **Bars from 2010 are quoted at no cost, and the free year of ticks is a moving window**
   ([what the review found](plan.md#what-the-review-found)). The plan asks the slow
   question, direction over hours, on sixteen years of bars, and keeps the year of ticks
@@ -46,8 +51,9 @@ nothing starts until Paul answers its [open decisions](plan.md#open-decisions).
 - **Nothing is running.** The model with and without the dated market clocks (run 15)
   stopped with an error after 95 minutes and has no result
   ([step 0.4](plan.md#phase-0-this-week)).
-- **Time matters for one thing:** every day, a day of free ticks is lost for each product
-  not yet downloaded ([step 0.1](plan.md#phase-0-this-week)).
+- **Ticks are not urgent.** The free window always holds twelve months; fetching the new
+  days of the products already here each month keeps more than a year
+  ([step 0.2](plan.md#phase-0-this-week)).
 
 ## Open questions for Paul
 

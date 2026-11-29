@@ -166,8 +166,8 @@ parameter, one set of stages, the machine's baseline).
     out for every product, and a few months of new data, downloaded just before live
     trading, are the final test. Checked November 28: the free year of ticks is a moving
     window, and bars from 2010 are quoted at no cost
-    ([what the review found](plan.md#what-the-review-found)); what follows from that is
-    proposed in the plan and not decided.
+    ([what the review found](plan.md#what-the-review-found)), which led to
+    [decision 44](#decisions).
 14. **Intraday first.** Positions are flat before each close. Holding across days comes as a
     switch beside it ([decision 40](#decisions)).
 15. **Scheduled news is an input:** a table of release times known in advance gives every
@@ -274,6 +274,15 @@ parameter, one set of stages, the machine's baseline).
     time: the time of day, the time since the session opened and until it closes, the time
     to and from the opening and closing of the product's main market hours, and the day of
     the week. Beside the scheduled-news table of decision 15.
+
+44. **Bars are valid market data** (Paul, November 28). One-second and one-minute bars
+    from 2010 are used beside the ticks, as part of the training data. The earlier rule
+    meant that the analysis must not rest mainly on price and the shapes of candles; it did
+    not forbid bars. So direction over hours and days is studied on the long history of
+    bars, and the markets to focus on are chosen there before any data is bought
+    ([plan](plan.md#the-strategy-in-six-lines)).
+45. **Only Paul downloads Databento data** (Paul, November 28). An agent may ask for a
+    quote and prepare the list of jobs; it submits no download.
 
 **Open, to be tested and not decided:** moving the stop to the entry price once price has
 moved a set number of ATRs in favour ([named in the spec](yardstick-spec.md#named-now-run-later)).

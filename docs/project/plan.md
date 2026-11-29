@@ -7,8 +7,9 @@ it must not do. The [roadmap](roadmap.md) holds the goal, the decisions in force
 result is judged; [status](status.md) says where the work stands today;
 [results](results.md) records what each experiment found.
 
-**Status of this page:** proposed. Nothing here is decided until Paul confirms the
-[open decisions](#open-decisions). Steps marked *needs Paul* wait for one.
+**Status of this page:** the direction is confirmed (Paul, November 28: bars are valid
+data, and only Paul downloads). The periods, the gates, and the other
+[open decisions](#open-decisions) are still proposed; steps marked *needs Paul* wait.
 
 ## What the review found
 
@@ -22,11 +23,11 @@ Checked on November 28, 2026. The scripts and their output are in
    and daily statistics (settlements, open interest), for futures and for options on them,
    are quoted at $0 as well. Ticks are not: the fifteen years before the free window are
    $2,377 of MBP-1 for ES alone and $23,367 for 24 products; trades are $1,935 and $11,486.
-   A quote is not a bill: step 0.2 confirms it with one small download.
+   A quote is not a bill: step 0.1 confirms it with one small download.
 2. **The free year of ticks is a moving window.** Today it starts on November 27, 2025. ES
-   from November 8 to 27, 2025, free when it was downloaded, is now quoted at $23.45. A
-   product not yet downloaded loses a day of free history every day; a product already
-   here gains one.
+   from November 8 to 27, 2025, free when it was downloaded, is now quoted at $23.45. The
+   window always holds twelve months, so nothing is urgent; but a product whose new months
+   are fetched as they appear keeps more than a year of ticks, at no cost.
 3. **More products on the same dates add little evidence.** By the
    [table below](#what-the-products-are-worth-as-evidence), the seven products downloaded
    count as about two independent markets, against a little over one for GC and SI. The
@@ -66,8 +67,10 @@ the timing of an entry, where a single day holds thousands of independent outcom
 4. **Hold out time.** Found on bars to the end of 2022; confirmed once on 2023 to August
    2026; replayed in the engine against the real books of the tick year; then the holdout
    from September 1, 2026, which grows by a month every month.
-5. **Many products, for breadth.** Every product's ticks are downloaded while they are
-   free. A product is ingested when a result needs it, not before.
+5. **The market is chosen on the free bars.** A [screen](#phase-2-which-markets-and-rules-with-a-known-cause)
+   of every product says where a trade is cheap against its move and where anything earns.
+   Ticks are fetched and ingested for the markets that pass, and money is spent only at
+   [gate 4](#the-gates), on those markets alone.
 6. **Trade small, early.** The live path is the longest piece of engineering and does not
    depend on a model. The first rule that passes is run on paper, then with one micro
    contract; real fills settle what the simulator cannot.
@@ -105,24 +108,28 @@ Machine time is on this Mac (10 cores, 64 GB, 2.2 TB free).
 
 ### Phase 0: this week
 
-**0.1 Download the ticks the window is about to drop.** *Needs Paul*
-([open decision 2](#open-decisions)).
-- *For:* costs, fills, and entry timing on every product that may be traded, and the
-  micros, whose books are missing today
-  ([decision 16](roadmap.md#decisions) calls the micro result a stress for that reason).
-- *Do:* MBP-1 for CL, NG, HG, 6E, 6J, ZN, MES, MNQ, and MGC from the first free day to
-  today, and the days since November 7 for the seven products here. About 1.8 TB billed
-  size, roughly 450 GB on disk (ES is 211 GB billed and 48 GB here). Ask for the quote
-  first; submit nothing that is not $0.
-- *Done when:* `research catalog --verify` passes on the new folders.
-- *Do not:* ingest anything. Downloading holdout dates is not reading them.
+**0.1 Download the bars.** *Paul only* ([decision 45](roadmap.md#decisions)).
+- *For:* everything in Phases 1 to 3. This is the one step that holds the rest up.
+- *Do:* five jobs, all dataset `GLBX.MDP3`, parent symbology, DBN with zstd, as the tick
+  jobs were. The 24 products: ES, NQ, YM, RTY, GC, SI, HG, PL, CL, NG, RB, HO, ZN, ZB, ZF,
+  ZT, 6E, 6J, 6B, 6A, 6C, ZC, ZS, ZW (each as `ROOT.FUT`).
+  1. A test: `ohlcv-1m`, `ES.FUT`, one month. Confirm the usage page shows $0.
+  2. `ohlcv-1m`, all 24, June 6, 2010 to today, split by month (24 GB before compression).
+  3. `definition`, all 24, the same dates.
+  4. `statistics`, all 24, the same dates.
+  5. `ohlcv-1s`, all 24, the same dates, split by month (131 GB before compression). Last:
+     only steps 3.1 and 3.2 need it.
+- *Done when:* each job's folder is under `data/databento/<schema>/`, kept as delivered.
+  An agent then registers them in the catalog with their checksums (step 1.1).
+- If a job is refused for its size, split it by year.
 
-**0.2 Download the bars.** *Needs Paul.*
-- *Do:* one-minute bars, then one-second bars, June 6, 2010 to today, with definitions and
-  daily statistics, for the 24 products in `~/tmp_trading/plan-review/cost.py`. Start with
-  one month of one product and read the invoice line before the rest.
-- *Done when:* the files are under `data/databento/ohlcv-1m/` and `ohlcv-1s/`, registered
-  in the catalog with their checksums.
+**0.2 Ticks: keep what is here growing; fetch nothing new yet.** *Paul only.*
+- *Do:* about once a month, the new days of the seven products already downloaded, with
+  the settings they were made with. No other product until the screen of Phase 2 names it.
+  The micros (MES, MNQ, MGC) are fetched with the first product chosen for live trading:
+  their books are missing today, which is why
+  [decision 16](roadmap.md#decisions) calls the micro result a stress.
+- *Do not:* ingest anything. Downloading holdout dates is not reading them.
 
 **0.3 Measure what the yardstick can detect.**
 - *For:* thirteen runs have found nothing, and nothing has shown that the method would
@@ -155,7 +162,7 @@ Runs 14 and 15 have no result in `research.run`, and no process is running.
 - *Done when:* a report per product is under `~/tmp_trading/`, and every difference is
   fixed or listed.
 
-**1.2 Bars into the engine.** *After 0.2.*
+**1.2 Bars into the engine.** *After 0.1.*
 - *For:* one definition of every window, indicator, and swing, on bars as on ticks.
 - *Read:* `pipeline.py`, `stage_bar_1s.py`, `stage_step_pivot.py`, `source.py`. Only
   `bar_1s` and the swing stages read the market records; every other stage reads rows.
@@ -190,11 +197,24 @@ Runs 14 and 15 have no result in `research.run`, and no process is running.
   period. A result found among `k` variants is reported with `k`.
 - *Done when:* the spec is merged and `periods.py` enforces it for the bars path.
 
-### Phase 2: rules with a known cause
+### Phase 2: which markets, and rules with a known cause
 
-One short spec each, frozen before its run, then measured on the *found* period after the
-costs of step 1.3. They need one-minute bars only, and one bet lasts minutes to days, so a
-run takes minutes, not hours. *After 1.2 (slow timeframe), 1.3, 1.4.*
+**2.0 The screen: which markets are worth the work.** *After 0.1; needs only the
+one-minute bars.* This answers "which contracts, or at least which market" before
+anything is spent.
+- *Do:* for each of the 24 products and each year: the typical move over 5, 15, 60, and
+  240 minutes and over a day, against the cost of a trade there (the measured spread where
+  ticks are here, one tick elsewhere, plus commission, at mini and at micro size); the
+  share of the day with trading; how much of the day's range is one direction; and the
+  correlation of its returns with every other product's.
+- *Done when:* this page holds the table and a ranking: the products where a trade costs
+  the least against its move, one or two from each kind of market. The rules below and
+  the model then add where anything earns, by product.
+- *Do not:* choose a market from one year of it.
+
+**The rules.** One short spec each, frozen before its run, then measured on the *found*
+period after the costs of step 1.3. They need one-minute bars only, and one bet lasts
+minutes to days, so a run takes minutes, not hours. *After 1.2 (slow timeframe), 1.3, 1.4.*
 
 | Rule | Why it might exist | Source |
 | --- | --- | --- |
@@ -291,7 +311,7 @@ Written before the results exist. *Needs Paul* ([open decision 4](#open-decision
 | A2, which product trains on which timeframe | Waits | Answered from bars, by product and year, when 3.2 needs it |
 | A3, one-second values stored sparsely | With the third ingested product | Nothing in Phases 0 to 3 writes to PostgreSQL |
 | A4, three fits on one year | Replaced by 1.4 | The kinds of market are still reported apart |
-| B1 and C2, ingesting ten more products | Waits for a candidate | About 2 TB at today's density, for a quarter off the interval |
+| B1 and C2, ingesting ten more products | Waits for the screen and a candidate | About 2 TB at today's density, for a quarter off the interval |
 | B3, between minute ends | Waits | It refines a forecast that is zero |
 | D1, the book between trades | Step 4.1 | Judged where it can matter |
 | D2, the comparison codes | Step 3.3 | Judged on sixteen years, not 86 dates |
@@ -301,11 +321,12 @@ Written before the results exist. *Needs Paul* ([open decision 4](#open-decision
 ## Order and what can run together
 
 ```text
-0.1, 0.2 (Paul) ─┬─ 1.1 ─┐
-0.3, 0.4         │       ├─ 1.2 ─┬─ Phase 2 ─ gate 1 ─┬─ 4.2 ─ 5.1 ─ gate 3 ─ 5.3
-                 └─ 1.3 ─┤       └─ 3.1, 3.2 ─ gate 2 ─┘
-                   1.4 ──┘                     └─ 3.3, 3.4
-4.1 any time on the stored GC and SI;  5.2 from gate 1
+0.1 (Paul) ─┬─ 2.0, the screen
+            ├─ 1.1 ─┐
+0.3, 0.4    │       ├─ 1.2 ─┬─ the rules ─ gate 1 ─┬─ 4.2 ─ 5.1 ─ gate 3 ─ 5.3
+            └─ 1.3 ─┤       └─ 3.1, 3.2 ─ gate 2 ──┘
+              1.4 ──┘                     └─ 3.3, 3.4
+4.1 any time on the stored GC and SI;  5.2 from gate 1;  0.2 monthly
 ```
 
 Model runs and ingests are still one at a time.
@@ -321,13 +342,10 @@ that do not move together, in one portfolio. That is a judgment, not a measureme
 
 For Paul. Each has a recommendation.
 
-1. **Bars as a second kind of market data.** [AGENTS.md](../../AGENTS.md#data-and-scope)
-   says MBP-1 only. Bars are the same trades, summed by Databento, and are used only where
-   the files are checked against the ticks (step 1.1). Recommended: allow them.
-   [Decision 13](roadmap.md#decisions) stands: no years are bought.
-2. **The downloads of steps 0.1 and 0.2.** Who submits them, and may an agent do so with
-   the account's key once the quote is $0? Recommended: yes, with the quote saved beside
-   each job. The tick window loses a day a day.
+1. **Bars as a second kind of market data.** Decided November 28: yes
+   ([decision 44](roadmap.md#decisions)).
+2. **The downloads.** Decided November 28: only Paul downloads
+   ([decision 45](roadmap.md#decisions)).
 3. **The periods:** found on 2010 to 2022, confirmed on 2023 to August 2026, holdout from
    September 2026. GC and SI from January to August 2026 have been read thirteen times, by
    a model that found nothing. Recommended as written.

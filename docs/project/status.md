@@ -41,9 +41,13 @@ same day: bars are valid data, and only Paul downloads
 ([decisions 44 and 45](roadmap.md#decisions)). Its periods and gates are still proposed
 ([open decisions](plan.md#open-decisions)).
 
-- **First:** Paul downloads the bars ([step 0.1](plan.md#phase-0-this-week)). Then the
-  screen of every product ([step 2.0](plan.md#phase-2-which-markets-and-rules-with-a-known-cause))
-  says which markets are worth the work, before anything is bought.
+- **First:** Paul downloads a pilot month of GC minute bars, an agent checks it against
+  the stored rows, then Paul downloads the minutes of 24 products
+  ([step 0.1](plan.md#phase-0-this-week)). The screen
+  ([step 2.0](plan.md#phase-2-which-markets-and-rules-with-a-known-cause)) then says, from
+  2010 to 2022 alone, how much cost each market can bear, before anything is bought.
+- **Research only.** Trading with money is a separate decision of Paul's; the holdout can
+  reject a candidate ([gate 3](plan.md#the-gates)).
 - **Bars from 2010 are quoted at no cost, and the free year of ticks is a moving window**
   ([what the review found](plan.md#what-the-review-found)). The plan asks the slow
   question, direction over hours, on sixteen years of bars, and keeps the year of ticks
@@ -51,9 +55,9 @@ same day: bars are valid data, and only Paul downloads
 - **Nothing is running.** The model with and without the dated market clocks (run 15)
   stopped with an error after 95 minutes and has no result
   ([step 0.4](plan.md#phase-0-this-week)).
-- **Ticks are not urgent.** The free window always holds twelve months; fetching the new
-  days of the products already here each month keeps more than a year
-  ([step 0.2](plan.md#phase-0-this-week)).
+- **A tick date not fetched ages out** of the free window. Whether to fetch more products
+  now, to keep their months from before the holdout, is
+  [open decision 9](plan.md#open-decisions).
 
 ## Open questions for Paul
 

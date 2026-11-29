@@ -323,8 +323,9 @@ The order of work, step by step, with what each step needs and when it is done, 
 the ticks while they are free and the bars from 2010; a path that feeds bars to the same
 stages; published rules with a known cause, measured after costs on the long history; the
 central signal and the decision model on that history; the entry and the replay against
-real books on the year of ticks; then one portfolio, paper trading, and a small live test,
-each behind a [gate](plan.md#the-gates) written beforehand. What is done is in the
+real books on the year of ticks; then one portfolio and paper trading, each behind a
+[gate](plan.md#the-gates) written beforehand. Live trading is a separate decision of
+Paul's. What is done is in the
 [build log](build-log.md).
 
 ### How a policy is evaluated

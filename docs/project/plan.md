@@ -10,6 +10,8 @@ result is judged; [status](status.md) says where the work stands today;
 **Status of this page:** the direction is confirmed (Paul, November 28: bars are valid
 data, and only Paul downloads). The periods, the gates, and the other
 [open decisions](#open-decisions) are still proposed; steps marked *needs Paul* wait.
+This plan is research. Trading with money is a separate decision of Paul's and nothing
+here authorizes it.
 
 ## What the review found
 
@@ -25,9 +27,10 @@ Checked on November 28, 2026. The scripts and their output are in
    $2,377 of MBP-1 for ES alone and $23,367 for 24 products; trades are $1,935 and $11,486.
    A quote is not a bill: step 0.1 confirms it with one small download.
 2. **The free year of ticks is a moving window.** Today it starts on November 27, 2025. ES
-   from November 8 to 27, 2025, free when it was downloaded, is now quoted at $23.45. The
-   window always holds twelve months, so nothing is urgent; but a product whose new months
-   are fetched as they appear keeps more than a year of ticks, at no cost.
+   from November 8 to 27, 2025, free when it was downloaded, is now quoted at $23.45. A
+   date not fetched ages out. For a product not yet here, every day waited is a day fewer
+   of ticks from before the holdout, the months a candidate is replayed on: nine months
+   today, none by September 2027 ([open decision 9](#open-decisions)).
 3. **More products on the same dates add little evidence.** By the
    [table below](#what-the-products-are-worth-as-evidence), the seven products downloaded
    count as about two independent markets, against a little over one for GC and SI. The
@@ -58,22 +61,23 @@ the timing of an entry, where a single day holds thousands of independent outcom
    This is the project's own split, the slower timeframe for direction and the faster one
    for the entry, applied to the data.
 2. **Rules with a known cause come first.** Before the model, a handful of published
-   rules, each with a reason to exist, are measured after costs. They are the bar the
-   model must clear (staying flat is too low a bar if a twenty-line rule earns), and the
-   first things worth trading.
+   rules, each with a reason to exist, are measured after costs. A paper supplies a
+   hypothesis, not a result: each rule has to earn here, under these hours, orders, and
+   exits. One that does is the bar the model must clear; staying flat is too low a bar if
+   a twenty-line rule earns.
 3. **The decision model is trained on the long history**, with a few dozen inputs first
    and every input after. If it has no skill there, it has none, and it becomes what the
    evidence supports: a filter on the rules and a timer of entries.
-4. **Hold out time.** Found on bars to the end of 2022; confirmed once on 2023 to August
-   2026; replayed in the engine against the real books of the tick year; then the holdout
-   from September 1, 2026, which grows by a month every month.
+4. **Hold out time.** Everything is chosen on bars to the end of 2022: the markets, the
+   horizons, the rules, the costs assumed. The frozen list is confirmed once on 2023 to
+   August 2026, replayed in the engine against the real books of the tick months, and
+   then meets the holdout from September 1, 2026, which can reject it.
 5. **The market is chosen on the free bars.** A [screen](#phase-2-which-markets-and-rules-with-a-known-cause)
-   of every product says where a trade is cheap against its move and where anything earns.
-   Ticks are fetched and ingested for the markets that pass, and money is spent only at
-   [gate 4](#the-gates), on those markets alone.
-6. **Trade small, early.** The live path is the longest piece of engineering and does not
-   depend on a model. The first rule that passes is run on paper, then with one micro
-   contract; real fills settle what the simulator cannot.
+   of every product says how much cost each market can bear at each horizon. Money is
+   spent only at [gate 4](#the-gates), on the markets that passed.
+6. **Trading is a separate decision.** Paper trading checks that live signals and orders
+   match the replay. A candidate that passes every gate is put to Paul; it is not traded
+   because it passed.
 
 ## What each kind of data is for
 
@@ -108,27 +112,28 @@ Machine time is on this Mac (10 cores, 64 GB, 2.2 TB free).
 
 ### Phase 0: this week
 
-**0.1 Download the bars.** *Paul only* ([decision 45](roadmap.md#decisions)).
+**0.1 Download the bars: a pilot, then the minutes.** *Paul only*
+([decision 45](roadmap.md#decisions)).
 - *For:* everything in Phases 1 to 3. This is the one step that holds the rest up.
-- *Do:* five jobs, all dataset `GLBX.MDP3`, parent symbology, DBN with zstd, as the tick
-  jobs were. The 24 products: ES, NQ, YM, RTY, GC, SI, HG, PL, CL, NG, RB, HO, ZN, ZB, ZF,
-  ZT, 6E, 6J, 6B, 6A, 6C, ZC, ZS, ZW (each as `ROOT.FUT`).
-  1. A test: `ohlcv-1m`, `ES.FUT`, one month. Confirm the usage page shows $0.
-  2. `ohlcv-1m`, all 24, June 6, 2010 to today, split by month (24 GB before compression).
-  3. `definition`, all 24, the same dates.
-  4. `statistics`, all 24, the same dates.
-  5. `ohlcv-1s`, all 24, the same dates, split by month (131 GB before compression). Last:
-     only steps 3.1 and 3.2 need it.
+- *Do:* all jobs are dataset `GLBX.MDP3`, parent symbology, DBN with zstd, as the tick
+  jobs were. Quotes of November 28 are in `~/tmp_trading/plan-review/quote-2026-11-28.txt`.
+  1. **The pilot:** `ohlcv-1m` and `definition` for `GC.FUT`, March 2026 (quoted $0; under
+     0.03 GB). GC, because its minute rows from the ticks are already stored and checked;
+     ES is on disk but not ingested. Confirm the usage page shows $0.
+  2. **Wait for the pilot check** (step 1.1): the bars against our own minute rows.
+  3. **The minutes:** `ohlcv-1m`, `definition`, and `statistics` for the 24 products (ES,
+     NQ, YM, RTY, GC, SI, HG, PL, CL, NG, RB, HO, ZN, ZB, ZF, ZT, 6E, 6J, 6B, 6A, 6C, ZC,
+     ZS, ZW, each as `ROOT.FUT`), June 6, 2010 to today, split by month. Quoted $0 for
+     24, 48, and 41 GB before compression. Ask for the quote again on the day.
+- *Not now:* one-second bars (131 GB). They are asked for when the spec of step 3.1 or 3.2
+  names them.
 - *Done when:* each job's folder is under `data/databento/<schema>/`, kept as delivered.
-  An agent then registers them in the catalog with their checksums (step 1.1).
 - If a job is refused for its size, split it by year.
 
-**0.2 Ticks: keep what is here growing; fetch nothing new yet.** *Paul only.*
+**0.2 Ticks.** *Paul only.*
 - *Do:* about once a month, the new days of the seven products already downloaded, with
-  the settings they were made with. No other product until the screen of Phase 2 names it.
-  The micros (MES, MNQ, MGC) are fetched with the first product chosen for live trading:
-  their books are missing today, which is why
-  [decision 16](roadmap.md#decisions) calls the micro result a stress.
+  the settings they were made with: they then hold more than a year. Whether to fetch
+  other products now is [open decision 9](#open-decisions).
 - *Do not:* ingest anything. Downloading holdout dates is not reading them.
 
 **0.3 Measure what the yardstick can detect.**
@@ -153,7 +158,14 @@ Runs 14 and 15 have no result in `research.run`, and no process is running.
 
 ### Phase 1: a path for bars
 
-**1.1 Check the files.** The audit named in the earlier plan, for both kinds of file.
+**1.1 Check the files, the pilot first.** The audit named in the earlier plan, for both
+kinds of file.
+- *The pilot check, before the 24 products are fetched:* on GC, March 2026, Databento's
+  minute bars against the stored `bar_1m` rows. A bar exists only for a minute with a
+  trade, so each is placed on its scheduled slot and the empty slots are counted. Checked:
+  the outright contract chosen each day against the stored front contract, the sessions
+  covered, and open, high, low, close, and volume, minute by minute. Any difference is
+  explained or the bulk request waits.
 - *Do:* one command, `research audit PRODUCT`. For ticks: full decode, record types,
   receive order, event-time inversions, tick size against the product table, trades
   outside the calendar, crossed books, Databento's flags, the most traded contract by day.
@@ -180,37 +192,49 @@ Runs 14 and 15 have no result in `research.run`, and no process is running.
 - *Do not:* change a stage. A stage edit makes stored rows stale.
 
 **1.3 Costs for years without a book.**
-- *Do:* from the tick year, each product's spread in ticks by hour of the day and by
-  volatility, and the share of marketable orders that paid more than one tick. For earlier
-  years a trade pays that spread, and twice it under stress, with today's commission.
-- *Done when:* the table is in [engine.md](engine.md), and a replay of the tick year
-  priced by the table agrees with the same replay priced by the real books, within a
-  stated margin.
+- *Do:* from the tick months before the holdout (to August 31, 2026), each product's
+  spread in ticks by hour of the day and by volatility, and the share of marketable orders
+  that paid more than one tick. For earlier years a trade pays that spread, and twice it
+  under stress, with today's commission. A product with no ticks here has no measured
+  spread: its cost is an assumption, marked as one, and shown at one, two, and three ticks.
+- *Done when:* the table is in [engine.md](engine.md), frozen before any rule is run, and
+  a replay of those months priced by the table agrees with the same replay priced by the
+  real books, within a stated margin.
+- *Do not:* read a tick from September 1, 2026 on.
 
 **1.4 Freeze how a long-history result is judged.** *Needs Paul*
 ([open decision 3](#open-decisions)). Before any result is read.
 - *Do:* write the spec. Proposed: *found* on June 2010 to December 2022, walked forward by
-  year; *confirmed* on January 2023 to August 2026, read once for each candidate whose
-  rule was frozen first, every look counted; *holdout* from September 1, 2026. Intervals
-  from resampled trade dates, all products of a date together (whole weeks for positions
-  held across days). Reported pooled, by kind, by product, by side, and by third of the
-  period. A result found among `k` variants is reported with `k`.
+  year; *confirmed* on January 2023 to August 2026; *holdout* from September 1, 2026.
+  Every choice is made on the *found* period alone: which products go on (the screen),
+  which horizons, which variants of a rule, which costs are assumed. Choosing a product
+  with the later years in view would let those years pick the list, even if no rule were
+  tuned on them. The list is then frozen and its candidates are read on the *confirmed*
+  period together, once, every look counted. GC and SI from January to August 2026 are
+  reported apart: thirteen model runs have read those months. The holdout stays out of
+  the screen, the cost table, and every replay made while a candidate can still change.
+  Intervals from resampled trade dates, all products of a date together (whole weeks for
+  positions held across days). Reported pooled, by kind, by product, by side, and by third
+  of the period. A result found among `k` variants is reported with `k`.
 - *Done when:* the spec is merged and `periods.py` enforces it for the bars path.
 
 ### Phase 2: which markets, and rules with a known cause
 
-**2.0 The screen: which markets are worth the work.** *After 0.1; needs only the
-one-minute bars.* This answers "which contracts, or at least which market" before
-anything is spent.
-- *Do:* for each of the 24 products and each year: the typical move over 5, 15, 60, and
-  240 minutes and over a day, against the cost of a trade there (the measured spread where
-  ticks are here, one tick elsewhere, plus commission, at mini and at micro size); the
-  share of the day with trading; how much of the day's range is one direction; and the
-  correlation of its returns with every other product's.
-- *Done when:* this page holds the table and a ranking: the products where a trade costs
-  the least against its move, one or two from each kind of market. The rules below and
-  the model then add where anything earns, by product.
-- *Do not:* choose a market from one year of it.
+**2.0 The screen: how much cost each market can bear.** *After 0.1 and 1.4; needs only
+the one-minute bars, of 2010 to 2022.* This answers "which contracts, or at least which
+market" before anything is spent.
+- *Do:* for each of the 24 products and each year to 2022: the typical move over 5, 15,
+  60, and 240 minutes and over a day, in ticks; the round trip assumed (spread and
+  commission, at mini and at micro size), with "measured" or "assumed" beside it
+  (step 1.3); the move over that cost; the share of the day with trading; how much of the
+  day's range is one direction; and the correlation of its returns with every other
+  product's. The ranking is made three times, with a spread of one, two, and three ticks
+  where it is assumed.
+- *Done when:* this page holds the table and the shortlist, one or two products from each
+  kind of market, with the products that leave it under a wider spread named. The list is
+  frozen here; the rules and the model run on it.
+- *Do not:* read a bar after December 2022, choose a market from one year of it, or rank
+  an unmeasured market above a measured one on an assumed spread alone.
 
 **The rules.** One short spec each, frozen before its run, then measured on the *found*
 period after the costs of step 1.3. They need one-minute bars only, and one bet lasts
@@ -225,10 +249,14 @@ minutes to days, so a run takes minutes, not hours. *After 1.2 (slow timeframe),
 | Before and after scheduled news | Uncertainty is resolved at the release | Lucca and Moench (2015); the release table of [decision 15](roadmap.md#decisions) |
 
 - *Done when:* results.md holds each rule's net result by product, by side, and by third
-  of the period, at base and doubled costs, with the count of variants tried.
+  of the period, at base and doubled costs, with the count of variants tried and its
+  break-even: the round trip a trade could pay, in ticks, before the rule earns nothing.
+  That number is what the replay against real books (step 4.2) has to beat.
 - *Do not:* tune a rule's numbers on the *confirmed* period, or add a rule without a cause
   written down first. Published effects fade: for stock anomalies, by more than half after
   publication (McLean and Pontiff, 2016).
+- If all five fail, work on these five stops. The central signal, other inputs, and the
+  decision model stay open questions (Phase 3).
 
 ### Phase 3: the central signal and the model, on the long history
 
@@ -273,16 +301,17 @@ products it trades first (step 1.1, then `research ingest`). Storing one-second 
 only where they are read ([decision 25](roadmap.md#decisions)) is done when a third
 product is ingested, not before.
 
-### Phase 5: one portfolio, on paper, then small
+### Phase 5: one portfolio, on paper
 
 **5.1 One portfolio** across products and rules: one daily limit, risk as a share of the
 account ([decision 36](roadmap.md#decisions)), sized so that each trade risks the same.
 
-**5.2 Paper trading.** *Starts when the first rule passes [gate 1](#the-gates), not when
-the model does.* The live MBP-1 feed into the same engine; each day replayed as a backtest
-to confirm identical decisions.
+**5.2 Paper trading.** *May start when a candidate passes [gate 1](#the-gates).* The live
+MBP-1 feed into the same engine; each day replayed as a backtest to confirm identical
+signals and orders. It tests the machinery, not the candidate.
 
-**5.3 A broker adapter and one micro contract.** Real fills calibrate the two fill rules.
+**5.3 A broker adapter and one micro contract.** Not part of this plan's authority: built
+and switched on only when Paul decides, after [gate 3](#the-gates).
 
 ## The gates
 
@@ -297,9 +326,20 @@ Written before the results exist. *Needs Paul* ([open decision 4](#open-decision
    worse than the best passing rule on the same dates. If the interval includes zero at a
    width near ±0.01, forecasting direction hours ahead from the state of price is retired,
    and the model becomes the filter of step 3.4 and the entry of step 4.1.
-3. **Live** when a candidate is positive in the engine against real books under stressed
-   execution, the holdout has been read once and recorded whatever it shows, and paper
-   trading has reproduced its replay for a month.
+3. **A candidate may be put to Paul for live trading** when all of these hold. Passing is
+   permission to ask, not to trade.
+   - It is positive in the engine against real books under stressed execution, on the
+     tick months before the holdout.
+   - **The holdout does not reject it.** The holdout is read once, when it holds at least
+     60 trade dates on which the candidate traded, and not before: with fewer, there is
+     too little to tell, and the candidate waits on paper. It *advances* when its net
+     result a trade date is above zero under stressed execution and the *confirmed*
+     period's result lies inside the holdout's 95% interval. Anything else *rejects* it:
+     it is not traded, and it is not adjusted on the holdout. A changed rule is a new
+     candidate and needs holdout months it has not seen.
+   - Paper trading has reproduced its replay, signal for signal and order for order, for a
+     month.
+   - If it would trade a micro, the stressed replay has been run on that micro's own book.
 4. **Ticks are bought** only if step 3.3 shows that flow or CVD adds skill at the horizon
    traded: then trades, not MBP-1, for the products traded.
 
@@ -321,9 +361,9 @@ Written before the results exist. *Needs Paul* ([open decision 4](#open-decision
 ## Order and what can run together
 
 ```text
-0.1 (Paul) ─┬─ 2.0, the screen
+0.1 (Paul) ─┬─ 2.0, the screen (after 1.4)
             ├─ 1.1 ─┐
-0.3, 0.4    │       ├─ 1.2 ─┬─ the rules ─ gate 1 ─┬─ 4.2 ─ 5.1 ─ gate 3 ─ 5.3
+0.3, 0.4    │       ├─ 1.2 ─┬─ the rules ─ gate 1 ─┬─ 4.2 ─ 5.1 ─ gate 3 ─ Paul
             └─ 1.3 ─┤       └─ 3.1, 3.2 ─ gate 2 ──┘
               1.4 ──┘                     └─ 3.3, 3.4
 4.1 any time on the stored GC and SI;  5.2 from gate 1;  0.2 monthly
@@ -349,13 +389,24 @@ For Paul. Each has a recommendation.
 3. **The periods:** found on 2010 to 2022, confirmed on 2023 to August 2026, holdout from
    September 2026. GC and SI from January to August 2026 have been read thirteen times, by
    a model that found nothing. Recommended as written.
-4. **The gates.** Recommended as written.
-5. **Rules before the model, and as things to trade.** The goal says the model makes the
-   decisions. Recommended: a rule that passes is traded while the model is built, and the
-   model takes over a decision when it is shown to make it better.
+4. **The gates,** above all what the holdout must show
+   ([gate 3](#the-gates)): at least 60 traded dates before it is read; above zero under
+   stress and consistent with the confirmed period to advance; anything else rejects.
+   Recommended as written; the numbers are yours to set.
+5. **May a rule that passes every gate be traded before the model exists?** Research on
+   the rules does not depend on the answer, and nothing is traded until you say so.
+   Recommended: decide when a candidate reaches gate 3, with its numbers in front of you.
 6. **Positions held across days, measured from the start** on bars, where it costs
    nothing; intraday stays the default for anything live
    ([decisions 14 and 40](roadmap.md#decisions)). Recommended: yes. The cost of a trade
    against its move falls as the trade lengthens.
-7. **The live contract.** Recommended: micros, with their own books downloaded in step 0.1.
+7. **The live contract.** Recommended: micros, judged on their own books
+   ([gate 3](#the-gates)).
 8. **The steps that wait** (the table above). Recommended as written.
+9. **Fetch ticks for products not yet here, now?** A date not fetched ages out, and a
+   candidate is replayed on ticks from before the holdout: for a product fetched today
+   that is November 29, 2025 to August 2026, and a day less for every day waited. All are
+   quoted $0. Recommended: one product of each kind not yet here, and two micros: CL
+   (348 GB before compression), 6E (28), ZN (41), MES (182), MGC (66); about 150 GB on
+   disk. MNQ (460) only if NQ reaches the shortlist. The other choice is to wait for the
+   screen and accept a shorter replay for whatever it names.

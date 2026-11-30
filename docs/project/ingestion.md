@@ -55,10 +55,13 @@ carries them _just before_ the trade, with its price, size, and aggressor side. 
 records alone are exactly Databento's TBBO schema. Each file starts with snapshot records that
 restate the book.
 
-Known conditions: Databento marks 2025-11-28 (a long CME Globex outage), 2026-03-16, 2026-04-10,
-and six Sundays `degraded`. The extension jobs cover November 6, 2026. A crossed book (bid above ask) appears in 0.003% of GC and 0.006% of SI book records,
-mostly around the open; simulated orders never fill at one. Unknown-side trade volume is mostly
-the outright legs of spread trades and stays out of CVD.
+Databento marks nine UTC dates `degraded` for all 15 products. They are 2025-11-28 (a long
+CME Globex outage), 2026-03-15, 2026-03-16, 2026-04-10, 2026-05-24, and November 1, 8,
+15, and 22 of 2026. The other selected files are marked `available`.
+
+A crossed book (bid above ask) appeared in 0.003% of GC and 0.006% of SI book records
+in the original data audit, mostly around the open. Simulated orders never fill at one.
+Unknown-side trade volume is mostly the outright legs of spread trades and stays out of CVD.
 
 ### Storage
 

@@ -39,6 +39,10 @@ UTC dates. Back up the original combined order as well as the extracts.
 Read one file per product and UTC day and use that day's symbol mappings to select each
 delivery month. Database file registration, ingestion of derived rows, and model training are separate operations.
 
+CL, RB, and NG use their NYMEX product calendars for session boundaries. The
+product-specific main-hours and dated venue-clock features cover metals and equity
+indices only.
+
 **A record** is one event at the best bid or ask of one instrument, in the order Databento
 received it: an add, cancel, or modify of displayed size (`A`, `C`, `M`), a book clear (`R`), or a
 trade (`T`). A non-trade record carries the best bid and ask _after_ the event. A trade record

@@ -189,6 +189,16 @@ def test_encoding_rejects_values_that_do_not_fit():
         store.encode(BASE_COLUMNS, Table(values, {}), 1)
 
 
+def test_additional_product_specs_are_part_of_their_source_identity():
+    rb = PRODUCTS["RB"]
+    assert rb.is_outright("RBZ6") and not rb.is_outright("NGZ6")
+    original = ingest.identities(rb, rb.calendar)["source"]
+    revised = ingest.identities(dataclasses.replace(rb, tick_value=1.0), rb.calendar)["source"]
+    assert original["settings"]["product_spec"] == dataclasses.asdict(rb)
+    assert revised["sha256"] != original["sha256"]
+    assert "product_spec" not in ingest.identities(GC, GC.calendar)["source"]["settings"]
+
+
 def test_contract_months_and_forward_only_rolls():
     assert GC.contract_month("GCZ6", date(2026, 11, 1)) == date(2026, 12, 1)
     assert GC.contract_month("GCG7", date(2026, 11, 1)) == date(2027, 2, 1)

@@ -5,13 +5,13 @@ archive that every stored row is rebuilt from.
 
 | Path                                                                     | Contents                                                                                                             |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `databento/mbp-1/<ROOT>--2025-11-08--2026-11-07/`                        | One Databento batch job per product (GC and SI today), exactly as delivered                      |
+| `databento/mbp-1/<ROOT>--<first-date>--<last-date>/`                        | One folder per order, named for the parent(s) and inclusive UTC request dates                      |
 | `databento/mbp-1/<job>/glbx-mdp3-YYYYMMDD.mbp-1.dbn.zst`                 | One UTC day of MBP-1: every trade and every change to the best bid and ask, all contracts and spreads of the product |
 | `databento/mbp-1/<job>/manifest.json`, `metadata.json`, `condition.json` | File checksums, the job's query (dataset, schema, date range), per-day data quality                                  |
 | `databento/definition/` (not downloaded yet)                             | Contract definitions (expirations, tick sizes)                                                                       |
 | `runs/`                                                                  | Saved backtest runs (JSON)                                                                                           |
 
-DBN is Databento's binary encoding, compressed with zstd: 27 GB for one year of GC and SI.
+DBN is Databento's binary encoding, compressed with zstd.
 Code finds jobs by searching `databento/` for `manifest.json` at any depth
 (`apps/backtest-runner/src/backtest_runner/catalog.py`) and reads only `mbp-1` jobs as
 market data, so add new downloads as new job folders beside the existing ones and keep them

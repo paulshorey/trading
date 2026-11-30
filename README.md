@@ -52,9 +52,9 @@ uv run research ingest plan GC SI    # stored one-second rows; one series per pr
 pnpm lint && pnpm test && pnpm build
 ```
 
-Market data is not in git: one year of Databento MBP-1 for GC and SI lives in
-`data/databento/mbp-1/` (27 GB).
-See [the data and ingestion](docs/project/ingestion.md) for the layout and verification.
+Databento MBP-1 files live in the gitignored `data/databento/mbp-1/` directory.
+The [archive inventory](docs/project/ingestion.md#the-data-on-this-machine) lists the
+products, date coverage, and verification.
 
 ## Documentation
 

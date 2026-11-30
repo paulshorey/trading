@@ -1,6 +1,6 @@
 # Status
 
-Updated November 27, 2026. Read [AGENTS.md](../../AGENTS.md) first: the goal, the six-step
+Updated November 30, 2026. Read [AGENTS.md](../../AGENTS.md) first: the goal, the six-step
 process, and the rules. This page says where the work stands, what is next, and how to work
 here. Rewrite it at the end of each session; it is not a history.
 
@@ -133,10 +133,10 @@ Ingestion, its failures, and adding files: [ingestion.md](ingestion.md).
 
 ## This machine
 
-- **Data:** one year of MBP-1 for GC and SI (2025-11-09 to 2026-11-05) in
-  `data/databento/mbp-1/`, 27 GB, gitignored.
-- **Database:** PostgreSQL 18 (Homebrew), database `trading`, 375 GB; migrations to `0017`;
-  `ingest plan GC SI` reports every contract `current`.
+- **Data:** 15 MBP-1 products on disk through November 29, 2026. The
+  [archive inventory](ingestion.md#the-data-on-this-machine) gives dates by product.
+- **Database:** local PostgreSQL 18 (Homebrew). Use `uv run research ingest status` for
+  stored contract-sessions and `uv run research ingest plan PRODUCT` for pending work.
 - **Baseline:** `~/tmp_trading/fingerprint-series.txt` has 1,020 lines. A rebuild by the
   same code must reproduce it.
 - **Model runs:** `research.run`; the latest yardstick run is 13. Models and each row's

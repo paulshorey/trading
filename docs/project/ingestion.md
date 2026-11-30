@@ -12,21 +12,41 @@ original download checks are archived in [ingestion-history](../archive/ingestio
 
 ## The data on this machine
 
-One year of Databento **MBP-1** (every trade with its aggressor side, and every change to the
-best bid and ask: price, displayed size, and order count on each side), November 9, 2025 to
-November 5, 2026, for **GC (gold) and SI (silver) only**: 311 daily files each, about 27 GB together.
-Other products (PL, ES, YM, RTY) were downloaded and verified, then removed from this machine on
-November 20, 2026; the owner keeps them in cloud storage. They return, with NQ and five more
-years of GC and SI, on a larger machine.
+The November 30, 2026 archive contains 15 futures products from GLBX.MDP3. Its 4,729
+vendor MBP-1 daily files total 559.73 GB before local RB/NG extracts. Each row below gives
+observed UTC file dates after overlapping orders are reconciled.
 
-The files are in `data/databento/mbp-1/<ROOT>--2025-11-08--2026-11-07/` (gitignored; back them
-up), one folder per product, kept exactly as delivered: a manifest, metadata, `condition.json`,
-and daily `glbx-mdp3-YYYYMMDD.mbp-1.dbn.zst` files. Every job is dataset `GLBX.MDP3`, schema
-`mbp-1`, parent symbology (`GC.FUT`: all contracts and calendar spreads), DBN with zstd, split by
-UTC day. See [data/README.md](../../data/README.md) for the folder rules. DBN has integer prices
-(units of 10⁻⁹), nanosecond timestamps, and the instrument ID of each contract per date. A CME
-session runs 17:00 to 16:00 CT, so it spans two daily files; the source reads both and never
-assumes a file is a session.
+| Products | First UTC file | Last UTC file | Distinct files per product |
+| --- | --- | --- | ---: |
+| GC, SI, PL, ES, NQ, YM, RTY | 2025-11-09 | 2026-11-29 | 332 |
+| CL | 2025-11-06 | 2026-11-29 | 334 |
+| RB, NG | 2025-11-07 | 2026-11-29 | 333 |
+| 6B, 6E, 6J, 6L, 6S | 2025-11-07 | 2026-11-29 | 333 |
+
+Ten extension jobs requested October 31 through November 29 inclusive. They restore
+November 6 for the original seven products. The counts include files dated Saturday,
+November 28 UTC. The last complete trading session is Friday, November 27. The Sunday
+evening data belongs to the November 30 session, which extends beyond the orders. The
+full-period currency jobs already include the extension. An extra 6E annual order uses the
+trades schema and lives separately in `data/databento/trades/`.
+
+Each vendor job retains its manifest, query metadata, condition report, and compressed
+daily DBNs. The separate RB and NG annual extracts have local job IDs, their own
+checksums, and the dated parent mappings from Databento. Filtering the combined order by
+daily instrument ID preserved all 3,317,517,857 RB records and 1,947,665,058 NG records
+in receive order. Each extract matches its independent monthly download on all six shared
+UTC dates. The extract folders sort before the combined RB/NG job, so the catalog reads
+all 313 annual files for each product from its own extract. Back up the combined order
+and both extracts.
+
+Read one file per product and UTC day and use that day's symbol mappings to select each
+delivery month. Database file registration, ingestion of derived rows, and model training are separate operations.
+
+CL, RB, and NG use the CME Globex Energy and Metals calendar for session boundaries.
+The product-specific main-hours and dated venue-clock features cover metals and equity
+indices only. Define future roots in
+[product_specs.py](../../lib/strategy-core/src/strategy_core/product_specs.py) so existing
+products retain their builder fingerprints.
 
 **A record** is one event at the best bid or ask of one instrument, in the order Databento
 received it: an add, cancel, or modify of displayed size (`A`, `C`, `M`), a book clear (`R`), or a
@@ -35,11 +55,13 @@ carries them _just before_ the trade, with its price, size, and aggressor side. 
 records alone are exactly Databento's TBBO schema. Each file starts with snapshot records that
 restate the book.
 
-Known conditions: Databento marks 2025-11-28 (a long CME Globex outage), 2026-03-16, 2026-04-10,
-and five weekend dates `degraded`. 2026-11-06 was `missing` when the jobs were made and has no
-file. A crossed book (bid above ask) appears in 0.003% of GC and 0.006% of SI book records,
-mostly around the open; simulated orders never fill at one. Unknown-side trade volume is mostly
-the outright legs of spread trades and stays out of CVD.
+Databento marks nine UTC dates `degraded` for all 15 products. They are 2025-11-28 (a long
+CME Globex outage), 2026-03-15, 2026-03-16, 2026-04-10, 2026-05-24, and November 1, 8,
+15, and 22 of 2026. The other selected files are marked `available`.
+
+A crossed book (bid above ask) appeared in 0.003% of GC and 0.006% of SI book records
+in the original data audit, mostly around the open. Simulated orders never fill at one.
+Unknown-side trade volume is mostly the outright legs of spread trades and stays out of CVD.
 
 ### Storage
 
@@ -410,7 +432,7 @@ the source's identity changed (calendar, file, or timing code, or a package vers
 Run with `--rebuild`.
 
 **A session is `missing`.** The files for that date are not on the machine or `condition.json`
-marks it unavailable (2026-11-06 is such a date). Download it, then `plan` and `run` again.
+marks it unavailable. Download it, then `plan` and `run` again.
 
 **`research db` or `research ingest` fails on a branch.** A migration applied to `trading` is not
 in this branch's `migrations/`; merge or rebase onto the branch that added it.

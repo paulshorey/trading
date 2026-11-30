@@ -63,6 +63,7 @@ from strategy_core.pipeline import (
     Pipeline,
     stored_rows,
 )
+from strategy_core.product_specs import ADDITIONAL_PRODUCTS
 from strategy_core.stages import StageContext
 from strategy_core.state import from_bytes, to_bytes
 
@@ -136,6 +137,7 @@ def identities(product: Product, calendar_name: str) -> dict[str, dict]:
         {
             "product": product.root,
             "calendar": calendar_name,
+            **({"product_spec": asdict(product)} if product.root in ADDITIONAL_PRODUCTS else {}),
             "phase_origin": PHASE_ORIGIN.isoformat(),
             "feed_latency_ns": EXECUTION.feed_latency,
             "close_delay_ns": EXECUTION.close_delay,

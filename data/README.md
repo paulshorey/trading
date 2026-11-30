@@ -15,10 +15,12 @@ DBN is Databento's binary encoding, compressed with zstd.
 Code finds jobs by searching `databento/` for `manifest.json` at any depth
 (`apps/backtest-runner/src/backtest_runner/catalog.py`) and reads only `mbp-1` jobs as
 market data, so add new downloads as new job folders beside the existing ones and keep them
-unchanged. One file is read per UTC day: if two jobs cover different parts of the same day,
-`research` refuses to run, so download whole days, or that day again in one job. A job
-downloaded again over the same days replaces an earlier copy that is pending, missing, or
-absent. Then:
+unchanged. The catalog reads one file per parent and UTC day. For equal coverage, it picks
+the first usable job in sorted path order. A later usable copy replaces an earlier copy
+that is absent, pending, or missing. If two usable jobs cover different parts of the same
+day, `research` refuses to run. Download that day again in one job.
+
+Verify and register new jobs before planning ingestion.
 
 ```sh
 uv run research catalog --verify   # sizes and SHA-256 against each manifest

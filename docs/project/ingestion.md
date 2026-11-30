@@ -24,24 +24,29 @@ observed UTC file dates after overlapping orders are reconciled.
 | 6B, 6E, 6J, 6L, 6S | 2025-11-07 | 2026-11-29 | 333 |
 
 Ten extension jobs requested October 31 through November 29 inclusive. They restore
-November 6 for the original seven products. The last complete trading session is Friday,
-November 27. The Sunday evening data belongs to the November 30 session, which extends
-beyond the orders. The full-period currency jobs already include the extension. An extra
-6E annual order uses the trades schema and lives separately in `data/databento/trades/`.
+November 6 for the original seven products. The counts include files dated Saturday,
+November 28 UTC. The last complete trading session is Friday, November 27. The Sunday
+evening data belongs to the November 30 session, which extends beyond the orders. The
+full-period currency jobs already include the extension. An extra 6E annual order uses the
+trades schema and lives separately in `data/databento/trades/`.
 
 Each vendor job retains its manifest, query metadata, condition report, and compressed
 daily DBNs. The separate RB and NG annual extracts have local job IDs, their own
 checksums, and the dated parent mappings from Databento. Filtering the combined order by
 daily instrument ID preserved all 3,317,517,857 RB records and 1,947,665,058 NG records
 in receive order. Each extract matches its independent monthly download on all six shared
-UTC dates. Back up the original combined order as well as the extracts.
+UTC dates. The extract folders sort before the combined RB/NG job, so the catalog reads
+all 313 annual files for each product from its own extract. Back up the combined order
+and both extracts.
 
 Read one file per product and UTC day and use that day's symbol mappings to select each
 delivery month. Database file registration, ingestion of derived rows, and model training are separate operations.
 
-CL, RB, and NG use their NYMEX product calendars for session boundaries. The
-product-specific main-hours and dated venue-clock features cover metals and equity
-indices only.
+CL, RB, and NG use the CME Globex Energy and Metals calendar for session boundaries.
+The product-specific main-hours and dated venue-clock features cover metals and equity
+indices only. Define future roots in
+[product_specs.py](../../lib/strategy-core/src/strategy_core/product_specs.py) so existing
+products retain their builder fingerprints.
 
 **A record** is one event at the best bid or ask of one instrument, in the order Databento
 received it: an add, cancel, or modify of displayed size (`A`, `C`, `M`), a book clear (`R`), or a

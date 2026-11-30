@@ -30,9 +30,14 @@ beyond the orders. The full-period currency jobs already include the extension. 
 6E annual order uses the trades schema and lives separately in `data/databento/trades/`.
 
 Each vendor job retains its manifest, query metadata, condition report, and compressed
-daily DBNs. The combined annual RB/NG order is also retained. Read one file per product
-and UTC day and use that day's symbol mappings to select each delivery month. Database
-file registration, ingestion of derived rows, and model training are separate operations.
+daily DBNs. The separate RB and NG annual extracts have local job IDs, their own
+checksums, and the dated parent mappings from Databento. Filtering the combined order by
+daily instrument ID preserved all 3,317,517,857 RB records and 1,947,665,058 NG records
+in receive order. Each extract matches its independent monthly download on all six shared
+UTC dates. Back up the original combined order as well as the extracts.
+
+Read one file per product and UTC day and use that day's symbol mappings to select each
+delivery month. Database file registration, ingestion of derived rows, and model training are separate operations.
 
 **A record** is one event at the best bid or ask of one instrument, in the order Databento
 received it: an add, cancel, or modify of displayed size (`A`, `C`, `M`), a book clear (`R`), or a

@@ -1,6 +1,6 @@
 # Status
 
-Updated November 27, 2026. Read [AGENTS.md](../../AGENTS.md) first: the goal, the six-step
+Updated November 30, 2026. Read [AGENTS.md](../../AGENTS.md) first: the goal, the six-step
 process, and the rules. This page says where the work stands, what is next, and how to work
 here. Rewrite it at the end of each session; it is not a history.
 

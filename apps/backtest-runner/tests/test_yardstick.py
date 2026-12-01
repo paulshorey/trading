@@ -3,7 +3,7 @@ from datetime import date
 
 import numpy as np
 import pytest
-from backtest_runner import dataset, yardstick
+from backtest_runner import dataset, periods, yardstick
 from scipy.stats import spearmanr
 from strategy_core import targets, venue_clock
 from strategy_core.engine import MarketChunk, session_view
@@ -248,7 +248,37 @@ def test_a_saved_model_is_checked_against_the_engine_before_it_is_replayed(tmp_p
 
 def test_the_holdout_is_refused():
     with pytest.raises(ValueError, match="holdout"):
-        yardstick.run(["GC"], date(2026, 8, 1), date(2026, 9, 1))
+        yardstick.run(["GC"], periods.DEV_END, periods.HOLDOUT)
+
+
+def test_policy_replay_uses_the_saved_partial_month(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+
+    from backtest_runner import policy
+    from psycopg.types.range import DateRange
+
+    start, end = date(2026, 8, 1), date(2026, 8, 15)
+    period = DateRange(date(2026, 1, 2), date(2026, 8, 16))
+    conn = Mock()
+    conn.execute.return_value.fetchone.side_effect = [(["2026-08"], period), (2,)]
+    monkeypatch.setattr(policy.db, "connect", lambda url: nullcontext(conn))
+    monkeypatch.setattr(policy, "ROOT", tmp_path)
+    monkeypatch.setattr(yardstick, "MODELS", tmp_path)
+    folder = tmp_path / "run-1"
+    folder.mkdir()
+    (folder / "2026-08.joblib").touch()
+    monkeypatch.setattr(policy, "incompatible", lambda artifact: None)
+    prepare = Mock(side_effect=ValueError("stop before loading market data"))
+    monkeypatch.setattr(policy.service, "prepare", prepare)
+
+    with pytest.raises(ValueError, match="stop before loading market data"):
+        policy.run(1, ["GC"], workers=1)
+    spec = prepare.call_args.args[0]
+    assert (spec.start, spec.end) == (start, end)
+    _, replay_period, settings, _ = conn.execute.call_args.args[1]
+    assert replay_period == DateRange(start, period.upper)
+    assert settings.obj["test_months"] == ["2026-08"]
 
 
 def test_the_policy_opens_beyond_the_cost_and_closes_by_its_rule():
@@ -324,7 +354,7 @@ def test_a_cell_report_counts_dates_without_a_trade_and_pairs_products():
     assert worst["sells"]["net_r"] == pytest.approx(out["sells"]["net_r"] - 1, abs=1e-3)
     assert worst["GC"]["net_r"] == pytest.approx(out["GC"]["net_r"] - 1, abs=1e-3)
     assert worst["buys"] == out["buys"] and worst["SI"] == out["SI"]
-    assert out["by_month"]["2026-05"]["trades"] == 3 and out["by_month"]["2026-06"]["trades"] == 0
+    assert set(out["by_month"]) == {"2026-05"} and out["by_month"]["2026-05"]["trades"] == 3
     # micro: $2.50 a round trip on a stop of $300 (MGC) or $1,500 (SIL); $500 buys one MGC, no SIL
     assert out["micro_costs"]["net_r"] == pytest.approx(-2 * 2.5 / 300 - 1 - 2.5 / 1500, abs=1e-3)
     assert out["account_100k_whole_micro_contracts"]["trades_too_large_for_the_risk"] == 1
@@ -546,3 +576,34 @@ def test_six_product_fold_training_matches_the_yardstick(tmp_path, monkeypatch):
     ]:
         model = fit(x[train][:, columns], y[train], day[train])
         np.testing.assert_equal(model.predict(x[test][:, columns]), expected)
+
+
+def test_six_product_diagnostics_keep_the_same_rows_at_each_cadence(monkeypatch):
+    from backtest_runner import six_product
+
+    monkeypatch.setattr(yardstick, "MIN_ROWS", 2)
+    monkeypatch.setattr(yardstick, "RESAMPLES", 10)
+    y = np.array([-0.6, -0.4, 0.6, 0.4, -0.7, -0.5, 0.7, 0.5])
+    data = {
+        "y": y,
+        "day": np.repeat([yardstick.month_days(5)[0], yardstick.month_days(9)[0]], 4),
+        "product": np.tile([0, 0, 2, 2], 2),
+        "phase": np.tile([0, 10], 4),
+        "cost_r": np.full(len(y), 0.1),
+    }
+    forecasts = {variant: y.copy() for variant in six_product.VARIANTS}
+    forecasts["six_ten_second"][1] = np.nan
+    out = {"scores": {}}
+
+    six_product.add_scores(out, data, "y", forecasts, forecasts, np.zeros((len(y), 3)))
+
+    assert out["metal_control"]["y"]["May-Nov"]["trade_dates"] == 2
+    assert out["scores"]["calibrated_y"]["pooled.intermediate"]["six_minute"]["value"] == 1
+    assert out["scores"]["y"]["indices.all"]["six_minute"]["value"] == 1
+    for variant in six_product.VARIANTS:
+        openings = out["openings"][variant]["intermediate"]["pooled"]
+        assert openings["rows"] == 3
+        assert openings["gated"]["1x_cost"]["buys"]["rows"] == 2
+        assert openings["gated"]["1x_cost"]["sells"]["rows"] == 1
+    assert out["openings"]["six_minute"]["decision_cadence"]["pooled"]["rows"] == 4
+    assert out["openings"]["six_ten_second"]["decision_cadence"]["pooled"]["rows"] == 7

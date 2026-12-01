@@ -161,7 +161,8 @@ parameter, one set of stages, the machine's baseline).
 13. **No more years are bought; the free year is used for more products** (Paul, November
     27, replacing the plan to download five more years of GC and SI, which costs money). The
     most recent year of every product is free, so the model is trained on many products
-    over that one year ([decision 42](#decisions)). The final test uses newly acquired dates after the model and policy are frozen.
+    over that one year ([decision 42](#decisions)). The September 1, 2026 final holdout
+    moved under [decision 44](#decisions).
 14. **Intraday first.** Positions are flat before each close. Holding across days comes as a
     switch beside it ([decision 40](#decisions)).
 15. **Scheduled news is an input:** a table of release times known in advance gives every
@@ -267,6 +268,10 @@ parameter, one set of stages, the machine's baseline).
     time: the time of day, the time since the session opened and until it closes, the time
     to and from the opening and closing of the product's main market hours, and the day of
     the week. Beside the scheduled-news table of decision 15.
+44. **Six products and a prospective holdout** (Paul, December 1). Use the whole verified
+    archive through November 27, 2026, including September through November, for development
+    on GC, SI, NQ, RTY, CL and NG. Final evaluation uses newly collected dates after the
+    model, policy and evaluation criteria are frozen. See the [experiment](six-product-experiment.md).
 
 **Open, to be tested and not decided:** moving the stop to the entry price once price has
 moved a set number of ATRs in favour ([named in the spec](yardstick-spec.md#named-now-run-later)).

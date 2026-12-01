@@ -555,12 +555,13 @@ def counts(data: dict) -> dict:
 
 
 def settings(start: date = DEV_START, end: date = DEV_END) -> dict:
+    first, last = (start - BASE).days, (end - BASE).days
     return {
         "dataset": dataset.settings(),
         "test_months": [
             f"2026-{m:02d}"
             for m in TEST_MONTHS
-            if start < date(2026, m + 1, 1) and date(2026, m, 1) <= end
+            if month_days(m)[0] <= last and first < month_days(m)[1]
         ],
         "trees": TREES,
         "ridge_alpha": RIDGE_ALPHA,
@@ -691,6 +692,7 @@ def run(
     calibrated, fitted = walk_forward(
         x, y, day, usable, shrink(fit_coarse, "forward_by_date", every=True), keep=True
     )
+    out["fitted_test_months"] = [f"2026-{month:02d}" for month in fitted]
     raw = np.full(len(y), np.nan)
     first_run = np.full(len(y), np.nan)
     for month, _, test in folds(day):
@@ -716,7 +718,7 @@ def run(
                 "names": names,
                 "ready": dataset.readiness(names),
                 "venue_clock_revision": venue_clock.EDITION,
-                "settings": settings(start, end),
+                "settings": out["settings"],
                 # what reproduces it: the commit its code was (with uncommitted changes or
                 # not), the hash of that code, and the dataset file its rows came from
                 "source": source_revision() | {"code_sha256": code_digest()},

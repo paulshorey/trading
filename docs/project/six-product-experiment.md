@@ -7,7 +7,7 @@ Use the full archive from November 7, 2025 through the last complete trade date,
 November 27, 2026. Warm each underlying contract before taking decision rows. The first
 37 sessions per product are cold. Train on all earlier eligible dates, purge the last
 previous trade date across products, and score May through November 2026 month by month.
-January through April supply initial training. The original control uses January 2
+Warm sessions through April supply initial training. The original control uses January 2
 through August 31 and scores May through August. September onward in this archive is
 development data. Final evaluation uses newly collected, unexamined dates after the
 model, policy, costs and success criterion are frozen.
@@ -34,14 +34,27 @@ separately. No product identity or partner signals enter this baseline.
 Run `uv run research six-product` from the checkout holding the DBN archive. The run
 records its variant definitions and input fingerprint in PostgreSQL. It caches ten-second
 decision rows per product and session, maps features and fold inputs on disk, and saves
-monthly models and forecasts below `data/models/six-product/`. For the historical
-control use run 13's cached dataset 982f0813b2b297b7 at revision 4d387ced.
+monthly models and forecasts below `data/models/six-product/`. Run
+`uv run research six-product --report-run RUN_ID` to recompute diagnostics from completed
+artifacts without refitting. The GC/SI control slice reports May–August, September–November,
+and May–November at minute ends.
 
-Energy uses a dated NYMEX 09:00 New York floor reference and the normal active-market
-14:28–14:30 settlement window on regular sessions. Abbreviated-session local reference
-times remain missing. Shared Globex and other scheduled events use their own calendars.
-Sources: [NYMEX reference hours](https://www.cmegroup.com/trading/files/WTI-Fact-Card.pdf)
-and [NYMEX energy settlement](https://www.cmegroup.com/trading/energy/files/NYMEX_Energy_Futures_Daily_Settlement_Procedure.pdf).
+For the original control, use run 13's cached dataset `982f0813b2b297b7` at source revision
+`4d387ced` with `uv run research yardstick GC SI --start 2026-01-02 --end 2026-08-31`.
+The current revision defaults to the expanded dates. Passing the historical dates on the
+current revision uses the updated clock features.
+
+The raw trees use a fixed minimum leaf size in rows. With six offsets, a leaf can cover a
+smaller share of trade dates. The calibrated coarse tree scales its minimum leaf size by
+training rows per date.
+
+Energy uses 09:00 New York time as a reference on regular sessions, following the former
+pit opening time for CL and NG. Open-outcry futures trading for both ended in July 2015.
+The normal active-market settlement window is 14:28–14:30. Abbreviated-session local
+reference times remain missing. Shared Globex and other scheduled events use their own
+calendars. The energy rules cover the verified archive. Verify and extend their effective
+dates before prospective evaluation. [Historical NYMEX floor hours](https://www.cmegroup.com/media-room/press-releases/2006/12/14/nymex_to_expand_floortradinghoursforenergycontracts.html),
+[NYMEX notice on the floor closure and settlement](https://www.cmegroup.com/market-regulation/files/15-213.pdf).
 
 ## Data readiness on December 1
 

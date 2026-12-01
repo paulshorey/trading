@@ -25,8 +25,8 @@ in that engine ([state of each step](roadmap.md#the-process-and-where-it-stands)
 **Staying flat is the benchmark.** Earlier GC/SI experiments found slight predictability
 one minute ahead. Extending the metals-only minute-end bracket test through November
 gave a raw rank correlation of −0.035 across 146 dates, with a 95% interval of −0.099 to
-0.034. The calibrated forecast became nonzero in September and had higher squared error
-than a flat forecast on the September–November dates. Portfolio replay remains pending.
+0.034. The calibrated forecast was nonzero on 99,149 September–November decisions and
+had higher squared error than a flat forecast over that period. Portfolio replay remains pending.
 [Research results](results.md#does-extending-the-metals-control-through-november-reveal-bracket-skill)
 
 ## Next
@@ -38,11 +38,13 @@ and scoring dates from December 31, 2025 to November 27, 2026. Rows from flagged
 were ineligible. See `coverage-decisions.json` in `~/tmp_trading/six-product.uSvJBP/`.
 
 At the December 1 machine restart, the metals minute-end bracket forecasts and the pooled
-minute-end bracket fits through September were saved. The standard command starts a fresh
-run. The local recovery reuses run 16's saved models after verifying their original source
-and dataset identity. Finish the pooled and offset bracket comparisons and all one-minute
-comparisons, including the metals control, before choosing shared-portfolio replay,
-entry-book research, or new directional inputs.
+minute-end bracket fits through September were saved. The standard command starts a fresh run.
+The local recovery at `~/tmp_trading/recover16.tf6IAH/run.sh` verifies the original source and
+dataset identity, reuses the saved models, and logs progress in `progress.log`. After all
+forecasts are available, it generates the report and records it in `research.run` 16.
+Finish the pooled and offset bracket comparisons and all one-minute comparisons, including the
+metals control, before choosing shared-portfolio replay, entry-book research, or new directional
+inputs. Final evaluation uses newly collected dates after freezing the model and policy.
 
 ## Open questions for Paul
 

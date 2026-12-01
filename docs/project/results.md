@@ -62,6 +62,11 @@ correlation at one minute; those two numbers were computed over rows without a f
 and are wrong, so they are not reported. The paired difference filters such rows and is
 right. The code is fixed. Evidence: `research.run` 13, `~/tmp_trading/yardstick-clock.json`.
 
+**Historical refit (December 1, 2026).** Refit `trees` from run 13's saved dataset
+`982f0813b2b297b7` at revision `4d387ced`. Every saved forecast matched. The bracket
+rank correlation was 0.02736 (95% interval −0.04385 to 0.10607) over 86 trade dates.
+This is the original four-fold control for the [six-product experiment](six-product-experiment.md).
+
 ## Do the swings of RSI and CVD add skill?
 
 **What was asked.** Does a decision model read better with the swings of RSI and of CVD, in

@@ -72,3 +72,11 @@ sessions, nine per product touch flagged files and their decisions are ineligibl
 
 On May 4, 2026, each product yielded 1,380 minute ends, including 1,314 eligible
 decisions with known bracket outcomes. Full-period exclusion counts come from the run.
+
+The [run 13 refit](results.md#do-the-clock-and-session-inputs-add-skill) reproduced every
+saved tree forecast on the original revision. On January 2, 2026, all 20,356 stored
+feature values per product matched the engine across the first 14 ten-second decision ends,
+including the slow row carried across the session break. Separate calendar tests checked
+energy reference and settlement times in summer and winter and their absence on the
+shortened November 27 session. The pinned CL and NG calendars have identical open and close
+times on all 273 session dates in the development interval.

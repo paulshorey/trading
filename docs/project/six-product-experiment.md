@@ -35,9 +35,11 @@ Run `uv run research six-product` from the checkout holding the DBN archive. The
 records its variant definitions and input fingerprint in PostgreSQL. It caches ten-second
 decision rows per product and session, maps features and fold inputs on disk, and saves
 monthly models and forecasts below `data/models/six-product/`. Run
-`uv run research six-product --report-run RUN_ID` to recompute diagnostics from completed
-artifacts without refitting. The GC/SI control slice reports May–August, September–November,
-and May–November at minute ends.
+`uv run research six-product --report-run RUN_ID` to recompute diagnostics from saved
+forecasts without refitting, including after an interrupted report. Each target needs all
+three variants' forecasts. The report names missing forecasts when it covers only one
+target. The GC/SI control slice reports May–August, September–November, and May–November
+at minute ends.
 
 For the original control, use run 13's cached dataset `982f0813b2b297b7` at source revision
 `4d387ced` with `uv run research yardstick GC SI --start 2026-01-02 --end 2026-08-31`.
@@ -79,4 +81,10 @@ feature values per product matched the engine across the first 14 ten-second dec
 including the slow row carried across the session break. Separate calendar tests checked
 energy reference and settlement times in summer and winter and their absence on the
 shortened November 27 session. The pinned CL and NG calendars have identical open and close
-times on all 273 session dates in the development interval.
+times on all 273 session dates in the development interval. On all 38 warm front-contract
+rolls, the slower row from the new front contract was available at the reopen and all five
+intermediate decisions read its correct age.
+
+The GC day engine check compared a whole-session run with second-by-second replay on
+August 31, 2026 for GCZ6. All features matched across 82,800 seconds, and all 18 trades
+matched.

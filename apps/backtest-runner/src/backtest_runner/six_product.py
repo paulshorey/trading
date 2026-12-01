@@ -12,7 +12,7 @@ from psycopg.types.range import DateRange
 from strategy_core import targets
 
 from . import dataset, db, yardstick
-from .periods import DEV_END, DEV_START
+from .periods import DEV_END, DEV_START, check_period
 
 PRODUCTS = ("GC", "SI", "NQ", "RTY", "CL", "NG")
 FAMILIES = {"metals": ("GC", "SI"), "indices": ("NQ", "RTY"), "energy": ("CL", "NG")}
@@ -138,6 +138,7 @@ def score_fold(x, data, target, train_rows, test_rows, bracket, folder):
 
 
 def run(log=print):
+    check_period(DEV_START, DEV_END)
     with db.connect() as conn:
         selection = dataset.select(conn, PRODUCTS, DEV_START, DEV_END, 10)
         names = selection["names"]
@@ -166,26 +167,20 @@ def run(log=print):
     paths = session_files(selection, log)
     out = {
         "run_id": run_id,
+        "period": [DEV_START.isoformat(), DEV_END.isoformat()],
         "settings": settings,
         "sessions": selection["sessions"],
-        "coverage": {},
-        "folds": {},
-        "scores": {},
     }
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         data, x = load_rows(paths, names, Path(tmp))
         day, product = data["day"], data["product"]
-        for i, root in enumerate(PRODUCTS):
-            which = product == i
-            out["coverage"][root] = dataset_counts(data, which)
         gates = x[:, [names.index(n) for n in yardstick.GATE]]
         for target_name in ("y", "move"):
             target = data[target_name]
-            predictions, shrunk = {}, {}
             for variant in VARIANTS:
                 raw = np.full(len(day), np.nan)
                 calibrated = np.full(len(day), np.nan)
-                for month, fit_rows, score_rows, fold in score_rows_by_month(
+                for month, fit_rows, score_rows, _ in score_rows_by_month(
                     data, target_name, variant
                 ):
                     if not len(fit_rows) or not len(score_rows):
@@ -196,14 +191,10 @@ def run(log=print):
                     )
                     if values is not None:
                         calibrated[score_rows] = values
-                    out["folds"].setdefault(target_name, {}).setdefault(variant, {})[str(month)] = (
-                        fold
-                    )
                     joblib.dump(
                         {"names": names, "models": artifacts, "settings": settings},
                         folder / f"{target_name}-{variant}-{month}.joblib",
                     )
-                predictions[variant] = raw
                 np.savez(
                     folder / f"{target_name}-{variant}.npz",
                     end=data["end"],
@@ -211,9 +202,8 @@ def run(log=print):
                     raw=raw,
                     calibrated=calibrated,
                 )
-                if target_name == "y":
-                    shrunk[variant] = calibrated
-            add_scores(out, data, target_name, predictions, shrunk, gates)
+        del x
+    report_artifacts(out, data, gates, folder, log)
     with db.connect() as conn:
         conn.execute(
             "UPDATE research.run SET finished_at=now(),result=%s WHERE id=%s", (Jsonb(out), run_id)
@@ -274,16 +264,17 @@ def comparisons(predictions, target, day, product, offset):
     phases["intermediate"] = offset != 0
     phases["all"] = np.ones(len(offset), bool)
     groups = product_groups(product)
+    common = np.isfinite(target) & np.logical_and.reduce(
+        [np.isfinite(f) for f in predictions.values()]
+    )
     report = {}
     for phase, at_phase in phases.items():
         for name, group in groups.items():
-            rows = group & at_phase & np.isfinite(target)
-            scores = {}
-            for variant, forecast in predictions.items():
-                mask = rows & np.isfinite(forecast)
-                scores[variant] = yardstick.pooled_correlation(
-                    forecast[mask], target[mask], day[mask]
-                )
+            rows = group & at_phase & common
+            scores = {
+                variant: yardstick.pooled_correlation(forecast[rows], target[rows], day[rows])
+                for variant, forecast in predictions.items()
+            }
             for first, second in [
                 ("six_minute", "metals_minute"),
                 ("six_ten_second", "six_minute"),
@@ -348,40 +339,94 @@ def add_scores(out, data, target_name, predictions, calibrated, gates):
             }
 
 
+def report_artifacts(out, data, gates, folder, log, *, allow_partial=False):
+    target_names = ("y", "move")
+    missing = {
+        target: [
+            variant for variant in VARIANTS if not (folder / f"{target}-{variant}.npz").is_file()
+        ]
+        for target in target_names
+    }
+    incomplete = {target: variants for target, variants in missing.items() if variants}
+    if incomplete:
+        if len(incomplete) == len(target_names):
+            raise ValueError(
+                f"No complete saved forecast comparison in {folder}: missing {incomplete}"
+            )
+        if not allow_partial:
+            raise ValueError(
+                f"Incomplete saved forecast comparisons in {folder}: missing {incomplete}"
+            )
+        out["missing_forecasts"] = incomplete
+    out["coverage"] = {
+        root: dataset_counts(data, data["product"] == i) for i, root in enumerate(PRODUCTS)
+    }
+    out["folds"] = {}
+    out["scores"] = {}
+    for target_name in target_names:
+        if target_name in incomplete:
+            continue
+        predictions, calibrated = {}, {}
+        out["folds"][target_name] = {}
+        for variant in VARIANTS:
+            expected = np.zeros(len(data["day"]), bool)
+            info = {}
+            for month, _, test, fold in score_rows_by_month(data, target_name, variant):
+                expected[test] = True
+                info[str(month)] = fold
+            with np.load(folder / f"{target_name}-{variant}.npz") as stored:
+                if not all(np.array_equal(data[key], stored[key]) for key in ("end", "product")):
+                    raise ValueError(f"Saved forecasts and rows differ for {target_name} {variant}")
+                series = {"raw": predictions}
+                if target_name == "y":
+                    series["calibrated"] = calibrated
+                for name, forecasts in series.items():
+                    values = stored[name]
+                    if not np.array_equal(np.isfinite(values), expected):
+                        raise ValueError(
+                            f"Saved {name} forecast coverage differs for {target_name} {variant}"
+                        )
+                    forecasts[variant] = values
+            out["folds"][target_name][variant] = info
+        log(f"Reporting {target_name} for six-product run {out['run_id']}")
+        add_scores(out, data, target_name, predictions, calibrated, gates)
+
+
 def report_saved(run_id, log=print):
     """Recompute diagnostics on the saved predictions and original decision rows without fitting."""
     with db.connect() as conn:
         row = conn.execute(
-            "SELECT result FROM research.run WHERE id = %s AND kind = 'six-product'",
+            """SELECT products, period, settings FROM research.run
+               WHERE id = %s AND kind = 'six-product'""",
             (run_id,),
         ).fetchone()
-        if not row or row[0] is None:
-            raise ValueError(f"Six-product run {run_id} has no completed result")
-        out = row[0]
-        selection = dataset.select(conn, PRODUCTS, DEV_START, DEV_END, 10)
+        if not row:
+            raise ValueError(f"No saved six-product run {run_id}")
+        products, period, settings = row
+        start, end = period.lower, period.upper - timedelta(days=1)
+        check_period(start, end)
+        recorded_variants = {name: tuple(shape) for name, shape in settings["variants"].items()}
+        if (
+            tuple(products) != PRODUCTS
+            or recorded_variants != VARIANTS
+            or settings["row_seconds"] != 10
+            or settings["test_months"] != yardstick.settings(start, end)["test_months"]
+        ):
+            raise ValueError(f"Six-product run {run_id} uses a different experiment definition")
+        selection = dataset.select(conn, products, start, end, 10)
     names = selection["names"]
-    key = dataset.cache_key(list(PRODUCTS), DEV_START, DEV_END, names, selection["inputs"], 10)
-    if key != out["settings"]["dataset_key"]:
+    key = dataset.cache_key(products, start, end, names, selection["inputs"], 10)
+    if key != settings["dataset_key"]:
         raise ValueError(f"Six-product run {run_id} was built from a different dataset")
     paths = session_files(selection, log, cached_only=True)
     data = load_metadata(paths, tuple(names.index(name) for name in yardstick.GATE))
     folder = yardstick.MODELS.parent / "six-product" / f"run-{run_id}"
-    out["folds"] = {}
-    out["report_source"] = yardstick.source_revision() | {"code_sha256": yardstick.code_digest()}
-    for target_name in ("y", "move"):
-        predictions, calibrated = {}, {}
-        out["folds"][target_name] = {}
-        for variant in VARIANTS:
-            with np.load(folder / f"{target_name}-{variant}.npz") as stored:
-                if not all(np.array_equal(data[key], stored[key]) for key in ("end", "product")):
-                    raise ValueError(f"Saved forecasts and rows differ for {target_name} {variant}")
-                predictions[variant] = stored["raw"]
-                if target_name == "y":
-                    calibrated[variant] = stored["calibrated"]
-            out["folds"][target_name][variant] = {
-                str(month): fold
-                for month, _, _, fold in score_rows_by_month(data, target_name, variant)
-            }
-        log(f"Reporting {target_name} for six-product run {run_id}")
-        add_scores(out, data, target_name, predictions, calibrated, data["gates"])
+    out = {
+        "run_id": run_id,
+        "period": [start.isoformat(), end.isoformat()],
+        "settings": settings,
+        "sessions": selection["sessions"],
+        "report_source": yardstick.source_revision() | {"code_sha256": yardstick.code_digest()},
+    }
+    report_artifacts(out, data, data["gates"], folder, log, allow_partial=True)
     return out

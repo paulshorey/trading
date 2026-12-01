@@ -607,3 +607,76 @@ def test_six_product_diagnostics_keep_the_same_rows_at_each_cadence(monkeypatch)
         assert openings["gated"]["1x_cost"]["sells"]["rows"] == 1
     assert out["openings"]["six_minute"]["decision_cadence"]["pooled"]["rows"] == 4
     assert out["openings"]["six_ten_second"]["decision_cadence"]["pooled"]["rows"] == 7
+
+
+def test_six_product_report_recovers_complete_targets_and_verifies_saved_rows(
+    tmp_path, monkeypatch
+):
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+
+    from backtest_runner import six_product
+    from psycopg.types.range import DateRange
+
+    start, end = date(2026, 4, 27), date(2026, 5, 5)
+    period = DateRange(start, date(2026, 5, 6))
+    products, names = list(six_product.PRODUCTS), list(yardstick.GATE)
+    selection = {"inputs": {}, "names": names, "sessions": {}}
+    settings = yardstick.settings(start, end) | {
+        "dataset_key": dataset.cache_key(products, start, end, names, {}, 10),
+        "row_seconds": 10,
+        "variants": six_product.VARIANTS,
+    }
+    conn = Mock()
+    conn.execute.return_value.fetchone.return_value = (products, period, settings)
+    select = Mock(return_value=selection)
+    monkeypatch.setattr(six_product.db, "connect", lambda: nullcontext(conn))
+    monkeypatch.setattr(dataset, "select", select)
+    monkeypatch.setattr(yardstick, "MODELS", tmp_path / "yardstick")
+    monkeypatch.setattr(yardstick, "RESAMPLES", 10)
+    folder = tmp_path / "six-product" / "run-42"
+    folder.mkdir(parents=True)
+    day = np.tile(days(start, 9), len(products) * 2)
+    product = np.repeat(np.arange(len(products)), 18)
+    phase = np.tile(np.repeat([0, 10], 9), len(products))
+    y = np.linspace(-0.9, 0.9, len(day))
+    data = {
+        "end": day * 60 + phase,
+        "day": day,
+        "product": product,
+        "phase": phase,
+        "why": np.full(len(y), dataset.ELIGIBLE),
+        "state": np.full(len(y), targets.KNOWN),
+        "y": y,
+        "cost_r": np.full(len(y), 0.1),
+        "gates": np.zeros((len(y), 3)),
+    }
+    monkeypatch.setattr(six_product, "session_files", Mock(return_value=[]))
+    monkeypatch.setattr(six_product, "load_metadata", Mock(return_value=data))
+    with pytest.raises(ValueError, match="No complete saved forecast comparison"):
+        six_product.report_saved(42)
+
+    saved = np.where(day >= yardstick.month_days(5)[0], y, np.nan)
+    for variant in six_product.VARIANTS:
+        np.savez(
+            folder / f"y-{variant}.npz",
+            end=data["end"],
+            product=product,
+            raw=saved,
+            calibrated=saved,
+        )
+    report = six_product.report_saved(42)
+    select.assert_called_with(conn, products, start, end, 10)
+    assert set(report["scores"]) == {"y", "calibrated_y"}
+    assert report["missing_forecasts"] == {"move": list(six_product.VARIANTS)}
+    assert report["folds"]["y"]["metals_minute"]["5"]["fit_rows"] == 6
+    assert report["folds"]["y"]["six_ten_second"]["5"]["fit_rows"] == 36
+    assert report["folds"]["y"]["six_minute"]["5"]["scored_rows"] == 60
+
+    path = folder / "y-six_minute.npz"
+    np.savez(path, end=data["end"][::-1], product=product, raw=saved, calibrated=saved)
+    with pytest.raises(ValueError, match="Saved forecasts and rows differ"):
+        six_product.report_saved(42)
+    np.savez(path, end=data["end"], product=product, raw=y, calibrated=saved)
+    with pytest.raises(ValueError, match="Saved raw forecast coverage differs"):
+        six_product.report_saved(42)

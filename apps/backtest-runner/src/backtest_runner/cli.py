@@ -76,7 +76,9 @@ def main() -> None:
     p = sub.add_parser(
         "six-product", help="Run the frozen six-product walk-forward and decision-offset comparison"
     )
-    p.add_argument("--report-run", type=int, help="Report a completed run from its saved forecasts")
+    p.add_argument(
+        "--report-run", type=int, help="Report complete comparisons from saved forecasts"
+    )
     p = sub.add_parser("serve", help="Local research API for the web UI")
     p.add_argument("--port", type=int, default=8001)
     args = parser.parse_args()

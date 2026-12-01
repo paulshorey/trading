@@ -33,15 +33,16 @@ had higher squared error than a flat forecast over that period. Portfolio replay
 
 Finish development run 16, the [six-product experiment](six-product-experiment.md) for
 step 6. Across all six products, the coverage audit counted 10,650,162 eligible ten-second
-rows with known bracket outcomes from 1,413 warm product-sessions. Coverage spans training
-and scoring dates from December 31, 2025 to November 27, 2026. Rows from flagged sessions
-were ineligible. See `coverage-decisions.json` in `~/tmp_trading/six-product.uSvJBP/`.
+rows with known bracket outcomes across 1,413 warm product-sessions, including 54 flagged
+sessions whose rows were ineligible. Coverage spans training and scoring dates from December
+31, 2025 to November 27, 2026. See `coverage-decisions.json` in
+`~/tmp_trading/six-product.uSvJBP/`.
 
 At the December 1 machine restart, the metals minute-end bracket forecasts and the pooled
 minute-end bracket fits through September were saved. The standard command starts a fresh run.
 The local recovery at `~/tmp_trading/recover16.tf6IAH/run.sh` verifies the original source and
 dataset identity, reuses the saved models, and logs progress in `progress.log`. After all
-forecasts are available, it generates the report and records it in `research.run` 16.
+forecasts are available, it validates the complete report before recording it in `research.run` 16.
 Finish the pooled and offset bracket comparisons and all one-minute comparisons, including the
 metals control, before choosing shared-portfolio replay, entry-book research, or new directional
 inputs. Final evaluation uses newly collected dates after freezing the model and policy.

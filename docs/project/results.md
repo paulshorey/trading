@@ -13,13 +13,13 @@ November 27. The six-product and decision-offset comparisons in run 16 are pendi
 
 | Question | Answer in one line | Trade dates | Run |
 | --- | --- | ---: | --- |
-| Does extending the metals control through November reveal bracket skill? | No detectable skill on GC/SI minute ends | 146 | 16, partial |
+| Does extending the metals control through November reveal bracket skill? | No detectable raw skill. The calibrated forecast was worse than flat in September–November. | 146 | 16, partial |
 | Do the clock and session inputs add skill? | No detectable gain, at the bracket or at one minute | 86 | 13 |
 | Do the RSI swings built as the mean over the phases add skill? | No detectable gain | 86 | 12 |
 | Do the first RSI swings and the CVD swings add skill? | No detectable gain | 86 | 11 |
 | How should the RSI series be read? | As the mean over the last 60 rows: no rotation noise | 39 | none |
 | How were the swing thresholds chosen? | The same ATR multiples as price; floors from typical changes | 39 | none |
-| Can the forecast be made no worse than `flat`? | Yes, because the slope is zero: the yardstick forecasts zero | 86 | 4 to 9 |
+| Can the forecast be made no worse than `flat` on the original May–August test dates? | The calibration slope is zero, so the yardstick matches flat | 86 | 4 to 9 |
 | Is anything predictable at the bracket horizon? | No: pooled skill's interval includes zero | 86 | 1 to 3 |
 | Is anything predictable at other horizons? | A little at one minute (about 0.015), gone by fifteen | 86 | 1 |
 | Does any policy earn after costs? | No: all eight cells lose; none differs from zero except `turn` with market orders, which is below | 86 | 2 |
@@ -47,14 +47,15 @@ run 16's raw rank correlation minus run 13's was −0.031 (−0.082 to 0.026). F
 folds, the training rows and targets also matched. The calibrated coarse-tree
 forecast was zero on every May–August decision. From September through November, it was
 nonzero on 99,149 of 156,664 decisions. On those 60 dates, its mean daily squared error
-exceeded the flat forecast's by 0.0058 R² (95% interval 0.0003 to 0.0121).
+exceeded the flat forecast's by 0.0058 R² (95% interval 0.0003 to 0.0121), failing the
+[yardstick's no-worse-than-flat criterion](yardstick-spec.md#what-counts).
 
 On scored minute ends, median estimated round-trip cost for full-size contracts was
 0.0150 R for GC and 0.0234 R for SI, including the spread at decision time and $2.50 in
 commission per side. In September–November, the magnitude of the calibrated forecast exceeded
 its row's cost on 12,703 GC buy and 5,441 GC sell rows, and 9,967 SI buy and 4,133 SI sell rows.
-These rows overlap and the counts precede the trend gate. Portfolio replay and trading
-profitability remain unmeasured.
+These diagnostic counts use overlapping rows and precede the trend gate. A policy replay
+would measure trading outcomes for full-size and micro contracts.
 [Experiment specification](six-product-experiment.md)
 
 Evidence is in `data/models/six-product/run-16/y-metals_minute.npz` and the ten-second

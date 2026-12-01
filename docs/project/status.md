@@ -22,22 +22,19 @@ indicators on three timeframes, rule-based swings of price, RSI, and CVD, an eng
 takes a decision every second, and a first decision model fitted walk-forward and replayed
 in that engine ([state of each step](roadmap.md#the-process-and-where-it-stands)).
 
-**No edge has been found.** The model has no skill over the hours a trade lasts, and its
-calibrated forecast is flat, so it opens no position. It finds a small predictability one
-minute ahead. The swings of RSI and of CVD added nothing detectable
-([results](results.md)). Staying flat is the rule to beat.
-
-**The evidence is thin.** One year of two products that move together gives 86 test dates;
-a difference between two forecasts is known to about ±0.05 of rank correlation. Paul's
-decision of November 27: no more years are bought; the model is trained on many products
-over the free year, and the clock becomes an input
-([decisions 13, 42, 43](roadmap.md#decisions)).
+**Staying flat is the benchmark.** Earlier GC/SI experiments found slight predictability
+one minute ahead. Extending the metals-only minute-end bracket test through November
+gave a rank correlation of −0.03517 across 146 dates, with a 95% interval spanning zero.
+[Research results](results.md#does-extending-the-metals-control-through-november-reveal-bracket-skill)
 
 ## Next
 
-The [six-product experiment](six-product-experiment.md) advances step 6. Reproduce
-the metals control, extend the dates, compare metals-only and pooled training, then
-compare decision offsets. Validate energy clocks before scoring.
+Finish development run 16, the [six-product experiment](six-product-experiment.md) for
+step 6. Its 1,413 warm product-sessions yielded 10,650,162 eligible decisions with known
+bracket outcomes. The metals-only bracket control is complete. At the December 1
+machine restart, the pooled minute-end bracket fits through September were saved.
+Finish the pooled and offset comparisons at the bracket and one-minute horizons before
+choosing shared-portfolio replay, entry-book research, or new directional inputs.
 
 ## Open questions for Paul
 

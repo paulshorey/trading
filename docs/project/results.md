@@ -5,15 +5,15 @@ it found. The current rules are in the [yardstick spec](yardstick-spec.md) and t
 [swings of RSI and CVD](series-structure-spec.md). Questions are ordered newest first, and
 so are the findings inside each.
 
-**Staying flat is still the rule to beat.** The decision model has shown no skill at the
-bracket's horizon, its calibrated forecast is the flat forecast, and it opens no position.
-Every experiment so far rests on one year of GC and SI and 86 test trade dates (May to
-August 2026, development dates only).
+**Staying flat is still the rule to beat.** The extended GC/SI minute-end control
+shows no detectable bracket-horizon skill across 146 development test dates through
+November 27. The six-product and decision-offset comparisons in run 16 are pending.
 
 ## Summary
 
 | Question | Answer in one line | Trade dates | Run |
 | --- | --- | ---: | --- |
+| Does extending the metals control through November reveal bracket skill? | No detectable skill on GC/SI minute ends | 146 | 16, partial |
 | Do the clock and session inputs add skill? | No detectable gain, at the bracket or at one minute | 86 | 13 |
 | Do the RSI swings built as the mean over the phases add skill? | No detectable gain | 86 | 12 |
 | Do the first RSI swings and the CVD swings add skill? | No detectable gain | 86 | 11 |
@@ -28,6 +28,27 @@ August 2026, development dates only).
 
 See also: [roadmap](roadmap.md) for the plan and what each result means for it, and
 [build-log](build-log.md) for how things were built.
+
+## Does extending the metals control through November reveal bracket skill?
+
+Run 16 fits the same GC/SI model family walk-forward using the updated clock features.
+The bracket is 1.5 slow ATR in each direction until the forced exit. The raw tree
+forecast is scored at eligible minute ends. Each 95% interval resamples whole trade
+dates, keeping both products together. The median estimated round-trip cost on eligible
+ten-second rows across the full development period was 0.0148 R for GC and 0.0228 R for SI.
+
+| Scored dates in 2026 | Minute-end decisions | Trade dates | Rank correlation (95% interval) |
+| --- | ---: | ---: | --- |
+| May–August | 223,579 | 86 | −0.00349 (−0.08899 to 0.08753) |
+| September–November 27 | 156,664 | 60 | −0.06586 (−0.17309 to 0.03750) |
+| May–November 27 | 380,243 | 146 | −0.03517 (−0.09937 to 0.03362) |
+
+Run 13's original forecast was reproduced exactly. On the same 223,579 decisions,
+the updated forecast's correlation minus the original's was −0.03085 (−0.08226 to
+0.02572). The calibrated forecast was zero on every May–August decision and nonzero
+on 99,149 September–November decisions. These counts precede the cost threshold,
+trend gate, fills and portfolio constraints. Trading profitability remains unmeasured
+for this control. [Experiment specification](six-product-experiment.md)
 
 ## Do the clock and session inputs add skill?
 

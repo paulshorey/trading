@@ -1,6 +1,6 @@
 # Status
 
-Updated November 30, 2026. Read [AGENTS.md](../../AGENTS.md) first: the goal, the six-step
+Updated December 1, 2026. Read [AGENTS.md](../../AGENTS.md) first: the goal, the six-step
 process, and the rules. This page says where the work stands, what is next, and how to work
 here. Rewrite it at the end of each session; it is not a history.
 
@@ -120,7 +120,7 @@ Ingestion, its failures, and adding files: [ingestion.md](ingestion.md).
   stored contract-sessions and `uv run research ingest plan PRODUCT` for pending work.
 - **Baseline:** `~/tmp_trading/fingerprint-series.txt` has 1,020 lines. A rebuild by the
   same code must reproduce it.
-- **Model runs:** `research.run`; the latest yardstick run is 13. Models and each row's
+- **Model runs:** `research.run`; the latest yardstick completed historical control is run 13. Models and each row's
   forecasts are in `data/models/yardstick/run-<n>/`.
 - **Services:** UI on 4400 and API on 4401 under `~/git/local-dev`.
 - `DATABENTO_API_KEY` is exported by `~/.secrets.sh`; the code does not use it yet.

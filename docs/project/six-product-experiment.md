@@ -42,3 +42,20 @@ Energy uses a dated NYMEX 09:00 New York floor reference and the normal active-m
 times remain missing. Shared Globex and other scheduled events use their own calendars.
 Sources: [NYMEX reference hours](https://www.cmegroup.com/trading/files/WTI-Fact-Card.pdf)
 and [NYMEX energy settlement](https://www.cmegroup.com/trading/energy/files/NYMEX_Energy_Futures_Daily_Settlement_Procedure.pdf).
+
+## Data readiness on December 1
+
+The development selection found 37 cold sessions per product. Among subsequent warm
+sessions, nine per product touch flagged files and their decisions are ineligible.
+
+| Product | Warm sessions | First warm date | Minimum tick | USD per tick |
+| --- | ---: | --- | ---: | ---: |
+| GC | 235 | 2026-01-02 | 0.10 | 10 |
+| SI | 235 | 2026-01-02 | 0.005 | 25 |
+| NQ | 236 | 2026-01-02 | 0.25 | 5 |
+| RTY | 236 | 2026-01-02 | 0.10 | 5 |
+| CL | 236 | 2025-12-31 | 0.01 | 10 |
+| NG | 235 | 2026-01-02 | 0.001 | 10 |
+
+On May 4, 2026, each product yielded 1,380 minute ends, including 1,314 eligible
+decisions with known bracket outcomes. Full-period exclusion counts come from the run.

@@ -161,8 +161,8 @@ parameter, one set of stages, the machine's baseline).
 13. **No more years are bought; the free year is used for more products** (Paul, November
     27, replacing the plan to download five more years of GC and SI, which costs money). The
     most recent year of every product is free, so the model is trained on many products
-    over that one year ([decision 42](#decisions)). September 1, 2026 onward stays the final
-    holdout, and paper trading is the test after it.
+    over that one year ([decision 42](#decisions)). The September 1, 2026 final holdout
+    moved under [decision 44](#decisions).
 14. **Intraday first.** Positions are flat before each close. Holding across days comes as a
     switch beside it ([decision 40](#decisions)).
 15. **Scheduled news is an input:** a table of release times known in advance gives every
@@ -268,28 +268,20 @@ parameter, one set of stages, the machine's baseline).
     time: the time of day, the time since the session opened and until it closes, the time
     to and from the opening and closing of the product's main market hours, and the day of
     the week. Beside the scheduled-news table of decision 15.
+44. **Six products and a prospective holdout** (Paul, December 1). Use the whole verified
+    archive through November 27, 2026, including September through November, for development
+    on GC, SI, NQ, RTY, CL and NG. Final evaluation uses newly collected dates after the
+    model, policy and evaluation criteria are frozen. See the [experiment](six-product-experiment.md).
 
 **Open, to be tested and not decided:** moving the stop to the entry price once price has
 moved a set number of ATRs in favour ([named in the spec](yardstick-spec.md#named-now-run-later)).
 
 ## How results are judged
 
-Rewritten November 27, 2026, for one year of many products, before any product is added,
-so that no split is chosen after seeing a result. **Proposed; Paul has not confirmed the
-numbers marked so.**
+Use the [six-product experiment](six-product-experiment.md) for development dates,
+monthly splits, product selection and the prospective final evaluation. Every interval
+resamples trade dates with all products together.
 
-- **The unit of evidence is still the trade date.** Products trade on the same days and
-  respond to the same news, so rows of different products on one date are not independent.
-  Every interval resamples whole trade dates, with all products' rows of a date together.
-  More products narrow an interval only as far as they are not moving together: products of
-  five different kinds are worth perhaps two to three times the dates of one, never five.
-- **Three kinds of data.** *Development*: every product's rows from January 2 to August 31,
-  2026, walked forward by month as now (test months May to August). *Final holdout in
-  time*: September 1, 2026 onward, for every product, evaluated once. *Held-out products*
-  (proposed): two products, of kinds also present in development, that no model is fitted
-  on and nobody looks at until the final evaluation. A model that has learned something
-  general about markets should work on a product it never saw; one year gives no other way
-  to test that.
 - **A claim needs more than one product.** A result is reported pooled, by product, by kind
   of market, and for buys and sells apart. It counts when it is above zero with its
   interval pooled, and at or above zero for most products and for every kind (proposed: at
@@ -347,8 +339,7 @@ done is in the [build log](build-log.md).
 9. **More inputs, each judged by the decision model:** structure across timeframes in one
    code, the [pair stage](pair-design.md), indicators of indicators last, and the variants
    the [spec](yardstick-spec.md) names.
-10. **The final evaluation** of the decision model on the holdout in time and on the
-    held-out products, once. Then paper trading on the live feed, and live trading after it.
+10. **The final evaluation** of the frozen decision model on prospective dates, once. Then paper trading on the live feed, and live trading after it.
 
 ### How a policy is evaluated
 

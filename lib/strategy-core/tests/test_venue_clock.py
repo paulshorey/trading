@@ -113,3 +113,15 @@ def test_globex_holiday_intervals_keep_the_exchange_trade_date(interval_date, tr
     assert (
         events["globex_close"].at.tz_convert("America/Chicago").date().isoformat() == interval_date
     )
+
+
+@pytest.mark.parametrize("root", ["CL", "NG"])
+def test_energy_reference_hours_and_settlement_on_regular_sessions(root):
+    for day, hour in [(date(2026, 1, 15), 19), (date(2026, 7, 15), 18)]:
+        events = session(day, root)
+        assert events["energy_settle_start"].at.hour == hour
+        assert events["energy_settle_start"].at.minute == 28
+        assert events["energy_settle_end"].at.minute == 30
+        assert events["nymex_floor_open"].at.hour == hour - 5
+        assert "index_settle_start" not in events
+    assert "energy_settle_end" not in session(date(2026, 11, 27), root)

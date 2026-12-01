@@ -17,12 +17,19 @@ import pandas_market_calendars as mcal
 
 from .features import FeatureSpec, Unit
 from .market import NS, PRODUCTS
+from .product_specs import ADDITIONAL_PRODUCTS
 
 DAY = timedelta(days=1)
 DATA = Path(__file__).with_name("schedules")
 METALS = ("GC", "SI", "PL", "MGC")
 EQUITIES = ("ES", "NQ", "RTY", "YM")
-PROFILES = {"metals": METALS, "equities": EQUITIES, "all": METALS + EQUITIES}
+ENERGY = ("CL", "NG")
+PROFILES = {
+    "metals": METALS,
+    "equities": EQUITIES,
+    "energy": ENERGY,
+    "all": METALS + EQUITIES + ENERGY,
+}
 
 
 @dataclass(frozen=True)
@@ -86,8 +93,9 @@ def edition_digest() -> str:
     digest = hashlib.sha256()
     for path in (Path(__file__), DATA / "rules.csv", DATA / "published.csv"):
         digest.update(path.read_bytes())
+    products = PRODUCTS | ADDITIONAL_PRODUCTS
     for root in PROFILES["all"]:
-        digest.update(f"{root}={PRODUCTS[root].calendar}".encode())
+        digest.update(f"{root}={products[root].calendar}".encode())
     for package in ("pandas", "tzdata", "pandas-market-calendars", "exchange-calendars"):
         digest.update(f"{package}={version(package)}".encode())
     return digest.hexdigest()
@@ -302,6 +310,7 @@ def _calendar_records(calendar, year, product_calendar):
     exchange = {
         "product": product_calendar,
         "regular_metals": "CMEGlobex_GC",
+        "regular_energy": "CMEGlobex_CL",
         "metal_settlement": "CMEGlobex_GC",
         "index_settlement": PRODUCTS["ES"].calendar,
     }.get(calendar, calendar)
@@ -312,6 +321,10 @@ def _calendar_records(calendar, year, product_calendar):
         trade_date = globex_trade_date(day) if calendar == "product" else day
         for r in rules:
             if not r.applies(trade_date):
+                continue
+            if calendar == "regular_energy":
+                if row.market_close - row.market_open == pd.Timedelta(hours=23):
+                    yield wall_occurrence(r, day)
                 continue
             if calendar in ("regular_metals", "metal_settlement", "index_settlement"):
                 item = cme_rule(r, row, day)
@@ -360,7 +373,7 @@ def records(calendar, year, product_calendar=""):
 @lru_cache(maxsize=2048)
 def session_events(root, opened, closed):
     """Intersect venue occurrences with the actual UTC futures session, including its open."""
-    if root not in METALS + EQUITIES:
+    if root not in PROFILES["all"]:
         return ()
     first = datetime.fromtimestamp(opened // NS, UTC).date()
     last = datetime.fromtimestamp(closed // NS, UTC).date()

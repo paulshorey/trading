@@ -97,10 +97,14 @@ def front_sessions(conn, product: str, start: date, end: date, stages: list[tupl
     return [(*r[:7], r[7] == len(stages)) for r in rows]
 
 
-def plan(ids: dict[str, int]) -> tuple[list[str], str, list[tuple[str, int]]]:
+def plan(
+    ids: dict[str, int], row_seconds: int = ROW_SECONDS
+) -> tuple[list[str], str, list[tuple[str, int]]]:
     """The features in the engine's order and by its names, the query that reads them for one
     contract and session at the seconds that end a minute, and the stages (table, variant id)
     that must have been built. Every slower timeframe also completes a row then."""
+    if row_seconds not in (10, 60):
+        raise ValueError("Decision cadence must be 10 or 60 seconds")
     names: list[str] = []
     select: list[str] = []
     joins: list[str] = []
@@ -124,8 +128,10 @@ def plan(ids: dict[str, int]) -> tuple[list[str], str, list[tuple[str, int]]]:
                 first = alias
                 joins.append(f"FROM market.{table} {alias}")
                 continue
+            end_test = "<=" if per_row[timeframe] > row_seconds else "="
             on = (
-                f"{alias}.contract_id = {first}.contract_id AND {alias}.end_ns = {first}.end_ns "
+                f"{alias}.contract_id = {first}.contract_id "
+                f"AND {alias}.end_ns {end_test} {first}.end_ns "
                 f"AND {alias}.slot_ordinal = {first}.slot_ordinal / {per_row[timeframe]}"
             )
             if variant:
@@ -134,7 +140,7 @@ def plan(ids: dict[str, int]) -> tuple[list[str], str, list[tuple[str, int]]]:
         if timeframe != FAST.name:  # the timeframe's age follows its features, as in the engine
             names.append(StageFeatures.AGES[timeframe].name)
             candle = f"t{len(needed) - len(stages)}"
-            select.append(f"CASE WHEN {candle}.end_ns IS NULL THEN NULL ELSE 0 END")
+            select.append(f"({first}.end_ns - {candle}.end_ns)::double precision / {NS}")
     atr = next(
         f"t{i}" for i, (table, _) in enumerate(needed) if table == f"vol_{SLOW.rows}"
     )  # the slow timeframe's ATR in price units: context, the unit of R
@@ -144,7 +150,7 @@ def plan(ids: dict[str, int]) -> tuple[list[str], str, list[tuple[str, int]]]:
         f"{', '.join(select)} "
         + " ".join(joins)
         + f" WHERE {first}.contract_id = %s AND {first}.slot_ordinal BETWEEN %s AND %s"
-        f" AND {first}.slot_ordinal %% {ROW_SECONDS} = 0"
+        f" AND {first}.slot_ordinal %% {row_seconds} = 0"
         f" AND {first}.end_ns > %s AND {first}.end_ns <= %s ORDER BY {first}.slot_ordinal"
     )
     return [*names, *(spec.name for spec in venue_clock.SPECS)], query, sorted(set(needed))
@@ -203,7 +209,9 @@ def session_rows(product, calendar, view, coverage, found, flagged: bool) -> dic
     }
 
 
-def build_sessions(root: str, sessions: list[tuple], query: str, url: str | None) -> dict:
+def build_sessions(
+    root: str, sessions: list[tuple], query: str, url: str | None, *, include_phase: bool = False
+) -> dict:
     """One worker's task: consecutive front sessions of one product (trade date, contract id,
     symbol, first and last second ordinal, open, close, flagged)."""
     data = ProductData.load(root)
@@ -225,6 +233,8 @@ def build_sessions(root: str, sessions: list[tuple], query: str, url: str | None
                 raise ValueError(f"No MBP-1 records for {symbol} on {day}: are its files present?")
             view = session_view(chunk, calendar, EXECUTION)
             part = session_rows(product, calendar, view, chunk.coverage, found, flagged)
+            if include_phase:
+                part["phase"] = np.array([r[0] % 60 for r in found], np.int8)
             events = venue_clock.feature_values(root, calendar, part["end"])
             part["x"] = np.column_stack([part["x"], *events.values()]).astype(np.float32)
             part["day"] = np.full(len(found), (day - date(2000, 1, 1)).days, np.int32)
@@ -236,14 +246,14 @@ def _task(args: tuple) -> dict:
     return build_sessions(*args)
 
 
-def settings() -> dict:
+def settings(row_seconds: int = ROW_SECONDS) -> dict:
     return {
         "r_atr": R_ATR,
         "r_timeframe": SLOW.name,
         "entry_cutoff_s": ENTRY_CUTOFF_S,
         "spread_limit_r": SPREAD_LIMIT,
         "horizons_s": list(HORIZONS_S),
-        "row_seconds": ROW_SECONDS,
+        "row_seconds": row_seconds,
         "venue_clock_revision": venue_clock.EDITION,
         "close_delay_ms": EXECUTION.close_delay_ms,
         "flat_before_close_s": EXECUTION.flat_before_close_s,
@@ -268,13 +278,15 @@ def key(session: tuple) -> tuple:
     return session[1], session[0]  # contract id, trade date: as `SOURCES_QUERY` returns them
 
 
-def select(conn, products: list[str], start: date, end: date) -> dict:
+def select(
+    conn, products: list[str], start: date, end: date, row_seconds: int = ROW_SECONDS
+) -> dict:
     """What a dataset of the period is made from: the features and their query, each
     product's warm front sessions (with whether a file of the session is flagged), and a
     fingerprint of everything those rows depend on outside this module's settings: the
     builders of the stored rows, and each selected session with its contract and its source
     files: their checksums, conditions, and the part of the day each covers."""
-    names, query, needed = plan(variant_ids(conn))
+    names, query, needed = plan(variant_ids(conn), row_seconds)
     warm, counts, sources, contracts = {}, {}, {}, set()
     for root in products:
         found = front_sessions(conn, root, start, end, needed)
@@ -313,7 +325,9 @@ def select(conn, products: list[str], start: date, end: date) -> dict:
     }
 
 
-def cache_key(products, start: date, end: date, names: list[str], inputs: dict) -> str:
+def cache_key(
+    products, start: date, end: date, names: list[str], inputs: dict, row_seconds: int = ROW_SECONDS
+) -> str:
     """The name of a stored dataset: everything that determines its rows. A change to the
     targets or to this module's logic (their versions), to a setting, a feature, a builder of
     the stored rows, the sessions selected, or a source file makes another name."""
@@ -321,7 +335,7 @@ def cache_key(products, start: date, end: date, names: list[str], inputs: dict) 
         "versions": {"targets": targets.VERSION, "dataset": VERSION},
         "products": list(products),
         "period": [start.isoformat(), end.isoformat()],
-        "settings": settings(),
+        "settings": settings(row_seconds),
         "names": names,
         "inputs": inputs,
     }
@@ -336,6 +350,7 @@ def build(
     url: str | None = None,
     log=lambda line: None,
     selection: dict | None = None,
+    row_seconds: int = ROW_SECONDS,
 ) -> dict:
     """The dataset of `products` over the period: one array per column, rows ordered by
     product, then time. `product` indexes `products`; `day` counts days from 2000-01-01."""
@@ -343,7 +358,7 @@ def build(
     products = list(dict.fromkeys(products))
     if selection is None:
         with db.connect(url) as conn:
-            selection = select(conn, products, start, end)
+            selection = select(conn, products, start, end, row_seconds)
     names, sessions = selection["names"], selection["sessions"]
     tasks = [
         (root, warm[i : i + SESSIONS_PER_TASK], selection["query"], url)
@@ -383,9 +398,9 @@ def build(
         "products": products,
         "period": [start.isoformat(), end.isoformat()],
         "sessions": sessions,
-        "settings": settings(),
+        "settings": settings(row_seconds),
         "versions": {"targets": targets.VERSION, "dataset": VERSION},
-        "cache_key": cache_key(products, start, end, names, selection["inputs"]),
+        "cache_key": cache_key(products, start, end, names, selection["inputs"], row_seconds),
     }
 
 
@@ -400,14 +415,15 @@ def cached(
     url: str | None = None,
     log=lambda line: None,
     rebuild: bool = False,
+    row_seconds: int = ROW_SECONDS,
 ) -> dict:
     """`build`, kept in a file named by everything that determines its rows (`cache_key`):
     any change to one of them builds a new file."""
     check_period(start, end)
     products = list(dict.fromkeys(products))
     with db.connect(url) as conn:
-        selection = select(conn, products, start, end)
-    key = cache_key(products, start, end, selection["names"], selection["inputs"])
+        selection = select(conn, products, start, end, row_seconds)
+    key = cache_key(products, start, end, selection["names"], selection["inputs"], row_seconds)
     path = CACHE / f"dataset-{key}.npz"
     meta = path.with_suffix(".json")
     if path.exists() and meta.exists() and not rebuild:
@@ -415,7 +431,7 @@ def cached(
         with np.load(path) as stored:
             found = {k: stored[k] for k in ARRAYS} | json.loads(meta.read_text())
         return found | {"cache_key": key}
-    data = build(products, start, end, workers, url, log, selection)
+    data = build(products, start, end, workers, url, log, selection, row_seconds)
     CACHE.mkdir(parents=True, exist_ok=True)
     np.savez(path, **{k: data[k] for k in ARRAYS})
     meta.write_text(json.dumps({k: v for k, v in data.items() if k not in ARRAYS}))

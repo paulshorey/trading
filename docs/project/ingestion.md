@@ -43,8 +43,9 @@ Read one file per product and UTC day and use that day's symbol mappings to sele
 delivery month. Database file registration, ingestion of derived rows, and model training are separate operations.
 
 CL, RB, and NG use the CME Globex Energy and Metals calendar for session boundaries.
-The product-specific main-hours and dated venue-clock features cover metals and equity
-indices only. Define future roots in
+The stored main-hours columns cover metals and equity indices. The dated clock also
+supplies CL and NG with normal-session NYMEX reference and settlement times
+([six-product experiment](six-product-experiment.md)). Define future roots in
 [product_specs.py](../../lib/strategy-core/src/strategy_core/product_specs.py) so existing
 products retain their builder fingerprints.
 

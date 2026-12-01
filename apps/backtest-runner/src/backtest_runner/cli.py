@@ -73,6 +73,12 @@ def main() -> None:
     p.add_argument("model_run", type=int, help="The yardstick run whose models decide")
     p.add_argument("products", nargs="+", help="Product roots, for example GC SI")
     p.add_argument("--workers", type=int, help="Parallel processes (default: cores - 2, at most 8)")
+    p = sub.add_parser(
+        "six-product", help="Run the frozen six-product walk-forward and decision-offset comparison"
+    )
+    p.add_argument(
+        "--report-run", type=int, help="Report complete comparisons from saved forecasts"
+    )
     p = sub.add_parser("serve", help="Local research API for the web UI")
     p.add_argument("--port", type=int, default=8001)
     args = parser.parse_args()
@@ -131,6 +137,17 @@ def main() -> None:
                     result = ingest.summarize(ingest.plan(args.products, **options))
                 else:
                     result = ingest.run(args.products, workers=args.workers, **options)
+        elif args.command == "six-product":
+            from . import six_product
+
+            def log(line):
+                print(line, file=sys.stderr, flush=True)
+
+            result = (
+                six_product.run(log=log)
+                if args.report_run is None
+                else six_product.report_saved(args.report_run, log=log)
+            )
         elif args.command == "yardstick":
             from . import periods, yardstick
 

@@ -161,7 +161,8 @@ numbered files in `lib/db-research/migrations/` (`uv run research db migrate`).
 - Start an ML experiment by specifying the decision row, prediction horizon, eligibility,
   target, simple baseline and success criterion. Record results for every predeclared variant.
   Use the development dates in `backtest_runner/periods.py` (`check_period` refuses the
-  rest). September 1, 2026 onward is reserved for one final evaluation of the decision model.
+  rest). Development uses complete sessions through November 27, 2026. Reserve newly collected
+  prospective dates for one final evaluation after freezing the model and policy.
 - A provisional HL/LH is visible at the decision row. Barrier resolution, subsequent
   confirmed structure and after-cost trade outcomes are different labels. Keep timeouts,
   unknown observations and session ends identifiable. There is one trained model, the

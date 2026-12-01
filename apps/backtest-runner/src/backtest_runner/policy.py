@@ -33,7 +33,7 @@ from strategy_core.timeframes import SLOW
 
 from . import dataset, db, service, yardstick
 from .catalog import ROOT
-from .periods import DEV_END, TEST_MONTHS
+from .periods import check_period
 
 CLOSES = ("hold", "turn", "opposite")
 FORECAST = "model.forecast"  # a forecast computed once for several policies on the same rows
@@ -200,21 +200,14 @@ def incompatible(artifact: Path, offered: set[str] | None = None) -> str | None:
     )
 
 
-def month_dates(month: int) -> tuple[date, date]:
-    first = date(2026, month, 1)
-    last = date(2026 + month // 12, month % 12 + 1, 1) - timedelta(days=1)
-    return first, min(last, DEV_END)
-
-
 def flagged(source, session) -> bool:
     """Whether a file of the session is not `available` (roadmap decision 23)."""
     return any(f is not None and f.condition != "available" for _, f in source.day_files(session))
 
 
-def replay_month(product: str, month: int, artifact: str) -> dict:
+def replay_month(product: str, start: date, end: date, artifact: str) -> dict:
     """Every policy cell under every execution setting on one product and test month: the
     features and the forecast are computed once, and each cell's engine decides on them."""
-    start, end = month_dates(month)
     lead = service.prepare(
         service.RunSpec(
             product, start, end, strategy="model", strategy_params={"artifact": artifact}
@@ -277,7 +270,7 @@ def replay_month(product: str, month: int, artifact: str) -> dict:
         }
     return {
         "product": product,
-        "month": month,
+        "month": start.month,
         "days": [(date.fromisoformat(d) - BASE).days for d in sessions],
         "flagged_sessions": skipped,
         "cells": cells,
@@ -353,7 +346,7 @@ def cell_report(parts: list[dict], key: tuple, products: list[str]) -> dict:
         worst[name] = describe(charged[pick], a["day"][pick], own)
     out["with_unpriced_exits_charged_1r"] = worst
     out["by_month"] = {}
-    for month in TEST_MONTHS:
+    for month in sorted({part["month"] for part in parts}):
         lo, hi = yardstick.month_days(month)
         pick = (a["day"] >= lo) & (a["day"] < hi)
         out["by_month"][f"2026-{month:02d}"] = {
@@ -369,7 +362,7 @@ def cell_report(parts: list[dict], key: tuple, products: list[str]) -> dict:
     return out
 
 
-def settings() -> dict:
+def settings(months: list[str]) -> dict:
     return {
         "bracket": asdict(BRACKET),
         "entries": {k: asdict(v) for k, v in ENTRIES.items()},
@@ -383,7 +376,7 @@ def settings() -> dict:
         "micro": {"tick_usd": MICRO_TICK_USD, "commission_per_contract": MICRO_COMMISSION},
         "account_usd": ACCOUNT_USD,
         "risk_pct": RISK_PCT,
-        "test_months": [f"2026-{m:02d}" for m in TEST_MONTHS],
+        "test_months": months,
     }
 
 
@@ -397,16 +390,35 @@ def run(
     """Replay every policy cell with the models of yardstick run `model_run`."""
     products = list(dict.fromkeys(products))
     folder = yardstick.MODELS / f"run-{model_run}"
+    with db.connect(url) as conn:
+        row = conn.execute(
+            """SELECT COALESCE(result->'fitted_test_months', settings->'test_months'), period
+               FROM research.run WHERE id = %s AND kind = 'yardstick'""",
+            (model_run,),
+        ).fetchone()
+    if not row or not row[0]:
+        raise ValueError(f"No walk-forward schedule for yardstick run {model_run}")
+    labels, period = row
+    check_period(period.lower, period.upper - timedelta(days=1))
+    months = [date.fromisoformat(label + "-01") for label in labels]
     tasks = []
-    for month in TEST_MONTHS:
-        artifact = folder / f"2026-{month:02d}.joblib"
+    for month in months:
+        label = month.strftime("%Y-%m")
+        artifact = folder / f"{label}.joblib"
         if not artifact.exists():
-            raise ValueError(f"No model for 2026-{month:02d} in {folder}: run `research yardstick`")
+            raise ValueError(f"No model for {label} in {folder}: run `research yardstick`")
         problem = incompatible(artifact)
         if problem:  # before any worker starts or a run is recorded
             raise ValueError(problem)
-        tasks += [(p, month, str(artifact.relative_to(ROOT))) for p in products]
-    start, end = month_dates(TEST_MONTHS[0])[0], month_dates(TEST_MONTHS[-1])[1]
+        after = date(month.year + month.month // 12, month.month % 12 + 1, 1)
+        start = max(month, period.lower)
+        end = min(after, period.upper) - timedelta(days=1)
+        if end < start:
+            raise ValueError(f"Model month {label} is outside the saved period for run {model_run}")
+        tasks += [(p, start, end, str(artifact.relative_to(ROOT))) for p in products]
+    start = min(task[1] for task in tasks)
+    end = max(task[2] for task in tasks)
+    replay_settings = settings(labels)
     with db.connect(url) as conn:  # recorded before anything is read
         run_id = conn.execute(
             """INSERT INTO research.run (kind, products, period, settings, code_sha256)
@@ -414,7 +426,7 @@ def run(
             (
                 products,
                 DateRange(start, end + timedelta(days=1)),
-                Jsonb(settings() | {"model_run": model_run}),
+                Jsonb(replay_settings | {"model_run": model_run}),
                 yardstick.code_digest(),
             ),
         ).fetchone()[0]
@@ -434,7 +446,7 @@ def run(
     out: dict = {
         "run_id": run_id,
         "model_run": model_run,
-        "settings": settings(),
+        "settings": replay_settings,
         "flagged_sessions": sorted({d for p in parts for d in p["flagged_sessions"]}),
         "cells": {},
     }

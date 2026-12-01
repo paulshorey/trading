@@ -554,10 +554,15 @@ def counts(data: dict) -> dict:
     return out
 
 
-def settings() -> dict:
+def settings(start: date = DEV_START, end: date = DEV_END) -> dict:
+    first, last = (start - BASE).days, (end - BASE).days
     return {
         "dataset": dataset.settings(),
-        "test_months": [f"2026-{m:02d}" for m in TEST_MONTHS],
+        "test_months": [
+            f"2026-{m:02d}"
+            for m in TEST_MONTHS
+            if month_days(m)[0] <= last and first < month_days(m)[1]
+        ],
         "trees": TREES,
         "ridge_alpha": RIDGE_ALPHA,
         "coarse_leaf_trade_dates": COARSE_DATES,
@@ -613,7 +618,12 @@ def run(
         run_id = conn.execute(
             """INSERT INTO research.run (kind, products, period, settings, code_sha256)
                VALUES ('yardstick', %s, %s, %s, %s) RETURNING id""",
-            (products, DateRange(start, end + timedelta(days=1)), Jsonb(settings()), code_digest()),
+            (
+                products,
+                DateRange(start, end + timedelta(days=1)),
+                Jsonb(settings(start, end)),
+                code_digest(),
+            ),
         ).fetchone()[0]
         conn.commit()
     started = time.time()
@@ -623,7 +633,7 @@ def run(
     out: dict = {
         "run_id": run_id,
         "period": data["period"],
-        "settings": settings(),
+        "settings": settings(start, end),
         "sessions": data["sessions"],
         "features": len(names),
         "rows": counts(data),
@@ -682,6 +692,7 @@ def run(
     calibrated, fitted = walk_forward(
         x, y, day, usable, shrink(fit_coarse, "forward_by_date", every=True), keep=True
     )
+    out["fitted_test_months"] = [f"2026-{month:02d}" for month in fitted]
     raw = np.full(len(y), np.nan)
     first_run = np.full(len(y), np.nan)
     for month, _, test in folds(day):
@@ -707,7 +718,7 @@ def run(
                 "names": names,
                 "ready": dataset.readiness(names),
                 "venue_clock_revision": venue_clock.EDITION,
-                "settings": settings(),
+                "settings": out["settings"],
                 # what reproduces it: the commit its code was (with uncommitted changes or
                 # not), the hash of that code, and the dataset file its rows came from
                 "source": source_revision() | {"code_sha256": code_digest()},

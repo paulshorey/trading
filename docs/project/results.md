@@ -31,24 +31,37 @@ See also: [roadmap](roadmap.md) for the plan and what each result means for it, 
 
 ## Does extending the metals control through November reveal bracket skill?
 
-Run 16 fits the same GC/SI model family walk-forward using the updated clock features.
-The bracket is 1.5 slow ATR in each direction until the forced exit. The raw tree
-forecast is scored at eligible minute ends. Each 95% interval resamples whole trade
-dates, keeping both products together. The median estimated round-trip cost on eligible
-ten-second rows across the full development period was 0.0148 R for GC and 0.0228 R for SI.
+Run 16's `metals_minute` variant fits GC/SI walk-forward with the six-product experiment's
+feature pipeline. The bracket is 1.5 slow ATR in each direction until the forced exit.
+The table scores the raw tree forecast at eligible minute ends. Each 95% interval resamples
+whole trade dates, keeping both products together.
 
 | Scored dates in 2026 | Minute-end decisions | Trade dates | Rank correlation (95% interval) |
 | --- | ---: | ---: | --- |
-| May–August | 223,579 | 86 | −0.00349 (−0.08899 to 0.08753) |
-| September–November 27 | 156,664 | 60 | −0.06586 (−0.17309 to 0.03750) |
-| May–November 27 | 380,243 | 146 | −0.03517 (−0.09937 to 0.03362) |
+| May–August | 223,579 | 86 | −0.003 (−0.089 to 0.088) |
+| September–November 27 | 156,664 | 60 | −0.066 (−0.173 to 0.038) |
+| May–November 27 | 380,243 | 146 | −0.035 (−0.099 to 0.034) |
 
-Run 13's original forecast was reproduced exactly. On the same 223,579 decisions,
-the updated forecast's correlation minus the original's was −0.03085 (−0.08226 to
-0.02572). The calibrated forecast was zero on every May–August decision and nonzero
-on 99,149 September–November decisions. These counts precede the cost threshold,
-trend gate, fills and portfolio constraints. Trading profitability remains unmeasured
-for this control. [Experiment specification](six-product-experiment.md)
+Run 13's original tree forecasts were reproduced exactly. On the same 223,579 decisions,
+run 16's raw rank correlation minus run 13's was −0.031 (−0.082 to 0.026). The separate
+calibrated coarse-tree forecast was zero on every May–August decision and nonzero on
+99,149 of 156,664 September–November decisions. On those 60 dates, its mean daily squared
+error exceeded the flat forecast's by 0.0058 R² (95% interval 0.0003 to 0.0121).
+
+On scored minute ends, median estimated round-trip cost for full-size contracts was
+0.0150 R for GC and 0.0234 R for SI, including the spread at decision time and $2.50 in
+commission per side. Before applying the trend gate, 12,703 buy and 5,441 sell forecasts
+in GC and 9,967 buy and 4,133 sell forecasts in SI exceeded that row's cost in magnitude.
+These are counts of overlapping opportunities. Portfolio replay and trading profitability
+remain unmeasured.
+[Experiment specification](six-product-experiment.md)
+
+Evidence is in `data/models/six-product/run-16/y-metals_minute.npz` and the ten-second
+decision cache. The partial audit `~/tmp_trading/six-product.uSvJBP/control-report.py`
+produced `control-through-november.json`. `~/tmp_trading/recover16.tf6IAH/verify_control.py`
+checked saved row alignment and recomputed the table in `verify-control.log`. The
+independent `~/tmp_trading/pr113-review.SpRGNt/verify_metals.py` also checked the original
+run 13 forecasts on matched rows and computed the scored-row diagnostics in `verify-metals.log`.
 
 ## Do the clock and session inputs add skill?
 

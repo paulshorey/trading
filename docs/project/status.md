@@ -24,17 +24,25 @@ in that engine ([state of each step](roadmap.md#the-process-and-where-it-stands)
 
 **Staying flat is the benchmark.** Earlier GC/SI experiments found slight predictability
 one minute ahead. Extending the metals-only minute-end bracket test through November
-gave a rank correlation of −0.03517 across 146 dates, with a 95% interval spanning zero.
+gave a raw rank correlation of −0.035 across 146 dates, with a 95% interval of −0.099 to
+0.034. The calibrated forecast became nonzero in September and had higher squared error
+than a flat forecast on the September–November dates. Portfolio replay remains pending.
 [Research results](results.md#does-extending-the-metals-control-through-november-reveal-bracket-skill)
 
 ## Next
 
 Finish development run 16, the [six-product experiment](six-product-experiment.md) for
-step 6. Its 1,413 warm product-sessions yielded 10,650,162 eligible decisions with known
-bracket outcomes. The metals-only bracket control is complete. At the December 1
-machine restart, the pooled minute-end bracket fits through September were saved.
-Finish the pooled and offset comparisons at the bracket and one-minute horizons before
-choosing shared-portfolio replay, entry-book research, or new directional inputs.
+step 6. Across all six products, the coverage audit counted 10,650,162 eligible ten-second
+rows with known bracket outcomes from 1,413 warm product-sessions. Coverage spans training
+and scoring dates from December 31, 2025 to November 27, 2026. Rows from flagged sessions
+were ineligible. See `coverage-decisions.json` in `~/tmp_trading/six-product.uSvJBP/`.
+
+At the December 1 machine restart, the metals minute-end bracket forecasts and the pooled
+minute-end bracket fits through September were saved. The standard command starts a fresh
+run. The local recovery reuses run 16's saved models after verifying their original source
+and dataset identity. Finish the pooled and offset bracket comparisons and all one-minute
+comparisons, including the metals control, before choosing shared-portfolio replay,
+entry-book research, or new directional inputs.
 
 ## Open questions for Paul
 
@@ -117,8 +125,8 @@ Ingestion, its failures, and adding files: [ingestion.md](ingestion.md).
   stored contract-sessions and `uv run research ingest plan PRODUCT` for pending work.
 - **Baseline:** `~/tmp_trading/fingerprint-series.txt` has 1,020 lines. A rebuild by the
   same code must reproduce it.
-- **Model runs:** `research.run`; the latest yardstick completed historical control is run 13. Models and each row's
-  forecasts are in `data/models/yardstick/run-<n>/`.
+- **Model runs:** `research.run`. The historical control is in `data/models/yardstick/run-13/`.
+  The six-product models and forecasts are in `data/models/six-product/run-<id>/`.
 - **Services:** UI on 4400 and API on 4401 under `~/git/local-dev`.
 - `DATABENTO_API_KEY` is exported by `~/.secrets.sh`; the code does not use it yet.
 

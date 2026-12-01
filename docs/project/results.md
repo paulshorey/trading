@@ -43,8 +43,8 @@ whole trade dates, keeping both products together.
 | May–November 27 | 380,243 | 146 | −0.035 (−0.099 to 0.034) |
 
 Run 13's original tree forecasts were reproduced exactly. On the same 223,579 decisions,
-run 16's raw rank correlation minus run 13's was −0.031 (−0.082 to 0.026). The comparison
-covers the feature pipeline and training-window changes together. The calibrated coarse-tree
+run 16's raw rank correlation minus run 13's was −0.031 (−0.082 to 0.026). For these four
+folds, the training rows and targets also matched. The calibrated coarse-tree
 forecast was zero on every May–August decision. From September through November, it was
 nonzero on 99,149 of 156,664 decisions. On those 60 dates, its mean daily squared error
 exceeded the flat forecast's by 0.0058 R² (95% interval 0.0003 to 0.0121).

@@ -554,10 +554,14 @@ def counts(data: dict) -> dict:
     return out
 
 
-def settings() -> dict:
+def settings(start: date = DEV_START, end: date = DEV_END) -> dict:
     return {
         "dataset": dataset.settings(),
-        "test_months": [f"2026-{m:02d}" for m in TEST_MONTHS],
+        "test_months": [
+            f"2026-{m:02d}"
+            for m in TEST_MONTHS
+            if start < date(2026, m + 1, 1) and date(2026, m, 1) <= end
+        ],
         "trees": TREES,
         "ridge_alpha": RIDGE_ALPHA,
         "coarse_leaf_trade_dates": COARSE_DATES,
@@ -613,7 +617,12 @@ def run(
         run_id = conn.execute(
             """INSERT INTO research.run (kind, products, period, settings, code_sha256)
                VALUES ('yardstick', %s, %s, %s, %s) RETURNING id""",
-            (products, DateRange(start, end + timedelta(days=1)), Jsonb(settings()), code_digest()),
+            (
+                products,
+                DateRange(start, end + timedelta(days=1)),
+                Jsonb(settings(start, end)),
+                code_digest(),
+            ),
         ).fetchone()[0]
         conn.commit()
     started = time.time()
@@ -623,7 +632,7 @@ def run(
     out: dict = {
         "run_id": run_id,
         "period": data["period"],
-        "settings": settings(),
+        "settings": settings(start, end),
         "sessions": data["sessions"],
         "features": len(names),
         "rows": counts(data),
@@ -707,7 +716,7 @@ def run(
                 "names": names,
                 "ready": dataset.readiness(names),
                 "venue_clock_revision": venue_clock.EDITION,
-                "settings": settings(),
+                "settings": settings(start, end),
                 # what reproduces it: the commit its code was (with uncommitted changes or
                 # not), the hash of that code, and the dataset file its rows came from
                 "source": source_revision() | {"code_sha256": code_digest()},

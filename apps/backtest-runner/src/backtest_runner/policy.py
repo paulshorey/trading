@@ -369,7 +369,7 @@ def cell_report(parts: list[dict], key: tuple, products: list[str]) -> dict:
     return out
 
 
-def settings() -> dict:
+def settings(months=TEST_MONTHS) -> dict:
     return {
         "bracket": asdict(BRACKET),
         "entries": {k: asdict(v) for k, v in ENTRIES.items()},
@@ -383,7 +383,7 @@ def settings() -> dict:
         "micro": {"tick_usd": MICRO_TICK_USD, "commission_per_contract": MICRO_COMMISSION},
         "account_usd": ACCOUNT_USD,
         "risk_pct": RISK_PCT,
-        "test_months": [f"2026-{m:02d}" for m in TEST_MONTHS],
+        "test_months": [f"2026-{m:02d}" for m in months],
     }
 
 
@@ -397,8 +397,16 @@ def run(
     """Replay every policy cell with the models of yardstick run `model_run`."""
     products = list(dict.fromkeys(products))
     folder = yardstick.MODELS / f"run-{model_run}"
+    with db.connect(url) as conn:
+        row = conn.execute(
+            "SELECT settings->'test_months' FROM research.run WHERE id = %s AND kind = 'yardstick'",
+            (model_run,),
+        ).fetchone()
+    if not row or not row[0]:
+        raise ValueError(f"No walk-forward schedule for yardstick run {model_run}")
+    months = [date.fromisoformat(label + "-01").month for label in row[0]]
     tasks = []
-    for month in TEST_MONTHS:
+    for month in months:
         artifact = folder / f"2026-{month:02d}.joblib"
         if not artifact.exists():
             raise ValueError(f"No model for 2026-{month:02d} in {folder}: run `research yardstick`")
@@ -406,7 +414,7 @@ def run(
         if problem:  # before any worker starts or a run is recorded
             raise ValueError(problem)
         tasks += [(p, month, str(artifact.relative_to(ROOT))) for p in products]
-    start, end = month_dates(TEST_MONTHS[0])[0], month_dates(TEST_MONTHS[-1])[1]
+    start, end = month_dates(months[0])[0], month_dates(months[-1])[1]
     with db.connect(url) as conn:  # recorded before anything is read
         run_id = conn.execute(
             """INSERT INTO research.run (kind, products, period, settings, code_sha256)
@@ -414,7 +422,7 @@ def run(
             (
                 products,
                 DateRange(start, end + timedelta(days=1)),
-                Jsonb(settings() | {"model_run": model_run}),
+                Jsonb(settings(months) | {"model_run": model_run}),
                 yardstick.code_digest(),
             ),
         ).fetchone()[0]
@@ -434,7 +442,7 @@ def run(
     out: dict = {
         "run_id": run_id,
         "model_run": model_run,
-        "settings": settings(),
+        "settings": settings(months),
         "flagged_sessions": sorted({d for p in parts for d in p["flagged_sessions"]}),
         "cells": {},
     }

@@ -515,3 +515,34 @@ def test_bootstrap_reranks_the_pooled_rows_in_each_date_draw(monkeypatch):
     assert yardstick.paired_difference(a, b, y, day)["interval_95"] == pytest.approx(
         np.percentile(paired, [2.5, 97.5]), abs=5e-6
     )
+
+
+def test_ten_second_decisions_use_last_completed_slow_row_and_real_age():
+    names, sql, _ = dataset.plan({}, row_seconds=10)
+    assert names == dataset.plan({})[0]
+    assert "%% 10 = 0" in sql and ".end_ns <= t0.end_ns" in sql
+    assert ".slot_ordinal / 60" in sql and "::double precision / 1000000000" in sql
+    with pytest.raises(ValueError, match="cadence"):
+        dataset.plan({}, row_seconds=15)
+
+
+def test_six_product_fold_training_matches_the_yardstick(tmp_path, monkeypatch):
+    from backtest_runner import six_product
+
+    rng = np.random.default_rng(738)
+    day = np.repeat(np.arange(40), 6)
+    x = rng.normal(size=(len(day), 8)).astype(np.float32)
+    x[:, 3] = np.nan
+    y = x[:, 2] + rng.normal(size=len(day))
+    train, test = np.arange(180), np.arange(180, len(day))
+    monkeypatch.setattr(
+        yardstick, "TREES", yardstick.TREES | {"max_iter": 3, "min_samples_leaf": 4}
+    )
+    raw, calibrated, _ = six_product.score_fold(x, {"day": day}, y, train, test, True, tmp_path)
+    columns = np.isfinite(x[train]).any(axis=0)
+    for fit, expected in [
+        (yardstick.fit_trees, raw),
+        (yardstick.shrink(yardstick.fit_coarse), calibrated),
+    ]:
+        model = fit(x[train][:, columns], y[train], day[train])
+        np.testing.assert_equal(model.predict(x[test][:, columns]), expected)

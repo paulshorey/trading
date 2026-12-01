@@ -135,3 +135,6 @@ sge_delivery_match,metals,SGE,Asia/Shanghai,15:40,sge,,https://en.sge.com.cn/h5_
 sge_admin_close,metals,SGE,Asia/Shanghai,15:45,sge,,https://en.sge.com.cn/h5_trading_ProductsIntroduce,2025-11-01,2026-12-31
 shfe_copper_night_close,metals,SHFE,Asia/Shanghai,01:00,SHFE_CU,night_close,https://www.shfe.com.cn/eng/reports/CalendarHolidays/TradingHours/,2025-11-01,2026-12-31
 tokyo_close,all,Tokyo Stock Exchange,Asia/Tokyo,15:00,JPX,market_close,https://www.jpx.co.jp/english/equities/trading/domestic/01.html,2016-01-01,2024-11-04
+nymex_floor_open,energy,NYMEX,America/New_York,09:00,regular_energy,,https://www.cmegroup.com/trading/files/WTI-Fact-Card.pdf,2025-11-01,2026-11-27
+energy_settle_start,energy,NYMEX,America/New_York,14:28,regular_energy,,https://www.cmegroup.com/trading/energy/files/NYMEX_Energy_Futures_Daily_Settlement_Procedure.pdf,2025-11-01,2026-11-27
+energy_settle_end,energy,NYMEX,America/New_York,14:30,regular_energy,,https://www.cmegroup.com/trading/energy/files/NYMEX_Energy_Futures_Daily_Settlement_Procedure.pdf,2025-11-01,2026-11-27

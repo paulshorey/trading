@@ -1,6 +1,7 @@
 # The first decision model (the yardstick): spec
 
-The current specification of the one trained model's first version. It is step 6 of the
+This page records the original two-metal control. The [six-product experiment](six-product-experiment.md)
+sets the expanded development period, folds and decision offsets. It is step 6 of the
 [process](roadmap.md#the-process-and-where-it-stands). What each run found is in [results.md](results.md);
 where this page was changed after a result was seen, a line says so.
 
@@ -20,7 +21,7 @@ forecasts zero and trades nothing ([results](results.md)).
 | --- | --- |
 | Decision rows | Every `1m@1s` row (every second) of a warm front session, January 2 to August 31, 2026 (171 trade dates a product), with every timeframe's features as of that second ([decision 38](roadmap.md#decisions)). Training reads one row a minute (the second that ends the minute): neighbours share 59 of 60 window rows and almost all of their label |
 | Features | Every feature the engine holds at the row (1,590), read as the engine reads them. No price level, contract, or product identity |
-| Splits | Test months May to August 2026 (`periods.TEST_MONTHS`). The model that scores a month is fitted on all earlier sessions of both products except the last one before the month. On six years: by quarter, as [frozen](roadmap.md#how-results-are-judged) |
+| Splits | Test months May to August 2026 (original four folds). The model that scores a month is fitted on all earlier sessions of both products except the last one before the month. On six years: by quarter, as [frozen](roadmap.md#how-results-are-judged) |
 
 **Eligibility** is decided at the row and counted by reason:
 

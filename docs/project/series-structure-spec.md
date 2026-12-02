@@ -106,11 +106,13 @@ check out commit `6916ed8`. Runs 9 and 12 replay. Details:
 - The decision model has not been shown to gain from these inputs: no detectable difference
   on minute-end forecasts at the bracket horizon, on 86 trade dates. Other seconds and
   shorter horizons are untested ([results](results.md#do-the-swings-of-rsi-and-cvd-add-skill)).
-- The three structures are given to the model separately. The test of the inputs was run
-  without the comparison codes below.
+- Earlier fits gave the model the three structures separately. Their results concern
+  those inputs only.
 
-## Not built
+## Explicit comparisons
 
-The codes that compare the three structures: agreement, divergence at the latest highs and
-lows, a level one has broken that another holds. The model already receives the three
-structures; the comparison codes follow as their own stage.
+The [optional agreement inputs](decision-replay.md#test-swing-agreement) compare the most
+recent confirmed price high or low with the same side of RSI and CVD on each timeframe.
+They preserve waiting, equal and unclassified states and the signed difference between
+confirmation times. A separate comparison of levels broken by one series while another
+series still holds its level remains planned.

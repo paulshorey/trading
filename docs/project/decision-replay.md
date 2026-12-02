@@ -70,7 +70,9 @@ event_id,event_type,products,status,event_at,known_at,source
 - The two model inputs per type are seconds until the nearest currently public schedule,
   and seconds since the latest publicly verified occurrence. A passed schedule alone
   cannot establish that an event happened. A delayed filing appears at publication and
-  can then have positive elapsed time. Unknown distances are missing. The features can
+  can then have positive elapsed time. To measure time since a filing became public, use
+  its first public dissemination as the occurrence. An earlier private acceptance timestamp
+  measures a different interval. Unknown distances are missing. The features can
   span sessions. A row sees revisions through its decision timestamp, including close delay.
 
 ```sh

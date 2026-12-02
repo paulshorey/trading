@@ -21,9 +21,14 @@ import numpy as np
 from . import reference_calendar as rc
 from .features import FeatureSpec, Unit
 
-VERSION = 1  # of how the columns are made here: part of a model's identity
+VERSION = 2  # of how the columns are made here: part of a model's identity
 FAMILY = "calendar"
 SESSION = ("session_open", "session_close")
+# Events whose recorded time is the minute a release was seen, not one announced before it:
+# the Bank of Japan sets no release time, and the Copom's time is its press note's stamp.
+# Counting down to it would tell the model the minute in advance, so it has no `until_s`;
+# its `since_s` starts once it has happened, like an unscheduled event's.
+OBSERVED = frozenset({"boj_decision", "copom_decision"})
 SMALL = 64  # a chunk this short remembers the stretch it ended in
 
 
@@ -80,7 +85,10 @@ class CalendarClock:
         }
         for event in events() if only is None else only:
             if rc.applies(event, root) and rc.coverage(event) is not None:
-                self.tables[event] = rc._instants(event)
+                every, planned, lo, hi = rc._instants(event)
+                if event in OBSERVED:
+                    planned = planned[:0]
+                self.tables[event] = (every, planned, lo, hi)
         self.breaks = np.unique(
             np.concatenate([np.r_[every, lo, hi] for every, _, lo, hi in self.tables.values()])
         )

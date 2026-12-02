@@ -7,7 +7,7 @@ import pytest
 from backtest_runner import dataset, reference_sessions, yardstick
 from strategy_core import calendar_inputs as ci
 from strategy_core.decision_inputs import DecisionInputs
-from strategy_core.market import NS
+from strategy_core.market import NS, SessionCalendar
 
 ARCHIVE = date(2025, 11, 3), date(2026, 11, 27)  # the trade dates with MBP-1 files
 
@@ -38,6 +38,27 @@ def test_a_difference_between_the_calendars_is_reported():
     assert reference_sessions.shared_products() == [
         "CL", "ES", "GC", "NG", "NQ", "PL", "RTY", "SI", "YM",
     ]  # fmt: skip
+
+
+def test_a_session_only_the_reference_has_at_either_end_is_reported(monkeypatch):
+    # GC, the week of November 3, 2025: Monday's session opens Sunday 23:00 UTC and Friday's
+    # closes 22:00 UTC. Rows that lack the first or the last of them must not agree.
+    week = date(2025, 11, 3), date(2025, 11, 7)
+    assert reference_sessions.compare("GC", *week)["agree"]
+    real = reference_sessions.load_sessions
+    for dropped in week:
+
+        def without(product, start, end, warmup, dropped=dropped):
+            calendar, before, after = real(product, start, end, warmup)
+            gone = next(s for s in after if s.trade_date == dropped)
+            keep = calendar.opens != gone.open
+            calendar = SessionCalendar(calendar.name, calendar.opens[keep], calendar.closes[keep])
+            return calendar, before, [s for s in after if s is not gone]
+
+        monkeypatch.setattr(reference_sessions, "load_sessions", without)
+        found = reference_sessions.compare("GC", *week)
+        assert not found["agree"], dropped
+        assert len(found["only_reference"]) == 1 and not found["only_rows"], dropped
 
 
 def test_every_product_of_the_archive_agrees_with_the_reference():
@@ -85,3 +106,26 @@ def test_the_dataset_appends_the_clocks_at_each_rows_decision(monkeypatch):
     base["end"] = base["end"] + 3 * 86400 * NS  # Saturday
     with pytest.raises(ValueError, match="the session calendars disagree"):
         dataset.with_decision_inputs(base, inputs)
+
+
+def test_the_calendar_command_refuses_a_partial_load_and_unknown_names(monkeypatch):
+    """An edition is stored once, for one range, so `calendar load` takes only the full one,
+    and it refuses before it opens the database."""
+    from argparse import Namespace
+
+    from backtest_runner import cli, db
+
+    def never():
+        raise AssertionError("the database was opened")
+
+    monkeypatch.setattr(db, "connect", never)
+    ask = dict(action="load", start=None, end=None, product=None, event=[])
+    with pytest.raises(ValueError, match="full range"):
+        partial = {"start": date(2021, 11, 22), "end": date(2021, 11, 30)}
+        cli.calendar(Namespace(**ask | partial))
+    with pytest.raises(ValueError, match="full range"):
+        cli.calendar(Namespace(**ask | {"end": date(2021, 11, 30)}))
+    with pytest.raises(ValueError, match="no product ZZ"):
+        cli.calendar(Namespace(**ask | {"action": "sessions", "product": "ZZ"}))
+    with pytest.raises(ValueError, match="no event fomc"):
+        cli.calendar(Namespace(**ask | {"action": "events", "event": ["fomc"]}))

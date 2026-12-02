@@ -170,9 +170,46 @@ def test_the_engine_computes_the_clocks_at_every_decision(few):
     )
     with pytest.raises(ValueError, match="the session calendars disagree"):
         StageFeatures(weekend, **settings).update(closed_day)
+    # A refused chunk leaves no trace: the engine's calendar runs on past the reference's
+    # close, and a chunk reaching past it is refused before any stage has taken it in.
+    late = SessionCalendar("t", np.array([opened], np.int64), np.array([closed + 3600 * NS]))
+    within = closed - 60 * NS
+    trades = random_trades(within, closed + 60 * NS, seed=5, rate=2.0)
+
+    def part(start, stop):
+        keep = (trades.ts_recv > start) & (trades.ts_recv <= stop)
+        return MarketChunk(
+            "GCQ6", start, stop, trades.take(keep), np.array([[start, stop]], np.int64)
+        )
+
+    fresh = StageFeatures(late, **settings).update(part(within, closed))
+    retried = StageFeatures(late, **settings)
+    with pytest.raises(ValueError, match="the session calendars disagree"):
+        retried.update(part(within, closed + 60 * NS))
+    again = retried.update(part(within, closed))
+    for name, values in fresh.features.items():
+        np.testing.assert_array_equal(again.features[name], values, err_msg=name)
 
 
 @pytest.mark.slow
+def test_a_release_whose_minute_is_not_announced_is_never_counted_down_to():
+    """The Bank of Japan released its June 16, 2026 statement at 12:19 Tokyo (03:19 UTC), a
+    minute nobody knew in advance: no countdown before it, and the elapsed time after it."""
+    assert set(ci.events()) >= ci.OBSERVED
+    release = ns(2026, 6, 16, 3, 19)
+    at = np.array([release - 1140 * NS, release - NS, release, release + 60 * NS])
+    clock = ci.CalendarClock("GC", ("boj_decision", "fomc_statement"))
+    found = clock.values(at)
+    assert np.isnan(found["calendar.boj_decision.until_s"]).all()
+    since = found["calendar.boj_decision.since_s"]
+    assert since[2:].tolist() == [0, 60] and since[1] > 86400
+    assert np.isfinite(found["calendar.fomc_statement.until_s"]).all()
+    for i in range(len(at)):  # one second at a time, through the remembered stretch
+        one = clock.values(at[i : i + 1])
+        np.testing.assert_equal(one["calendar.boj_decision.until_s"][0], np.nan)
+        np.testing.assert_equal(one["calendar.boj_decision.since_s"][0], since[i])
+
+
 def test_every_applicable_event_matches_its_occurrences():
     """Every event of every product against the occurrences themselves: the latest of any
     status at or before the decision, and the earliest scheduled one at or after it."""
@@ -203,6 +240,8 @@ def test_every_applicable_event_matches_its_occurrences():
                 after = [x for x in planned if x >= t]
                 want_since = (t - max(before)) / NS if covered and before else np.nan
                 want_until = (min(after) - t) / NS if covered and after else np.nan
+                if event in ci.OBSERVED:
+                    want_until = np.nan
                 np.testing.assert_equal(since[i], want_since, err_msg=f"{root} {event}")
                 np.testing.assert_equal(until[i], want_until, err_msg=f"{root} {event}")
         seconds = np.arange(ns(2026, 3, 18, 17, 55), ns(2026, 3, 18, 18, 5), NS) + DELAY

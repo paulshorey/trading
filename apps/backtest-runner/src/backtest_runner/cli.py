@@ -9,13 +9,18 @@ import psycopg
 
 def calendar(args) -> str | None:
     """Run one `calendar` action and print its result. Returns why it failed, if it did."""
-    from strategy_core.reference_calendar import FIRST, LAST
+    from strategy_core.reference_calendar import FIRST, LAST, event_types, products
 
     from . import calendar_store
 
     start, end = args.start or FIRST, args.end or LAST
     if start > end:
         raise ValueError(f"The range {start}..{end} is reversed")
+    if args.product and args.product not in products():
+        raise ValueError(f"The reference calendar has no product {args.product}")
+    unknown = sorted(set(args.event) - set(event_types()))
+    if unknown:
+        raise ValueError(f"The reference calendar has no event {', '.join(unknown)}")
     if args.action in ("sessions", "events"):
         if args.action == "sessions" and not args.product:
             raise ValueError("Give --product for calendar sessions")
@@ -41,6 +46,9 @@ def calendar(args) -> str | None:
         if differ:
             failed = f"Scheduled sessions differ for {', '.join(differ)}"
     else:
+        if (start, end) != (FIRST, LAST):
+            # An edition is stored once, for one range: a partial load would claim it.
+            raise ValueError(f"calendar load stores the full range {FIRST}..{LAST}: omit the dates")
         from . import db
 
         with db.connect() as conn:

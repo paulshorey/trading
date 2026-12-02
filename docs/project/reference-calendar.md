@@ -28,6 +28,10 @@ December 1, 2026, in `trading1s`; asked for here on December 2).
   before the postponement was announced the countdown already points at the later date.
   This touches the government-shutdown months, including October 2025 to early 2026 in this
   archive, and is accepted.
+- Where the recorded time is the minute a release was seen rather than a time announced
+  before it, there is no countdown: the Bank of Japan's statement (it sets no release time)
+  and the Copom decision (its time is the press note's stamp). Their elapsed time starts
+  once they have happened (`calendar_inputs.OBSERVED`; columns version 2).
 - Outside an event's covered dates both numbers are missing, so an unknown period never
   reads as "no event". An event that does not apply to a product is missing for it.
 
@@ -152,7 +156,8 @@ uv run research calendar load                     # store this edition in Postgr
 edition to the `trading` database: `market.calendar_edition`, `_product`,
 `_product_term`, `_session`, `_event`, `_occurrence`, `_contract`, `_listing` and
 `_source`, every table keyed by `edition`. Instants are `timestamptz`; `_local` columns
-are wall times in the row's `zone`. Always load the full range. The files stay the source
+are wall times in the row's `zone`. An edition is stored once for one range, so `load`
+takes only the full range and refuses `--start` and `--end`. The files stay the source
 of truth: the tables are a copy for queries and the UI.
 
 ```sql

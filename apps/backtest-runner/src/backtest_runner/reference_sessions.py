@@ -29,18 +29,29 @@ def compare(root: str, start: date, end: date) -> dict:
     products = PRODUCTS | ADDITIONAL_PRODUCTS
     if root not in products or root not in rc.products():
         raise ValueError(f"{root} is not in both calendars: choose from {shared_products()}")
-    calendar, _, trading = load_sessions(products[root], start, end, 0)
+    week = timedelta(days=7)
+    # The sessions around the range too: a boundary interval one calendar gives to a trade
+    # date just outside it still needs the other's label.
+    calendar, before, after = load_sessions(products[root], start, end + week, 7)
+    trading = [session for session in after if session.trade_date <= end]
+    if not trading:
+        raise ValueError(f"No {root} sessions between {start} and {end}")
+    # Each calendar bounds the comparison with its own sessions of `start..end`, so a session
+    # that only one of them has at either end is reported rather than cut off.
+    own = rc.segments(root, max(start, rc.FIRST), min(end, rc.LAST))
     low, high = trading[0].open, trading[-1].close
+    if own:
+        low = min(low, int(own[0].open.timestamp()) * NS)
+        high = max(high, int(own[-1].close.timestamp()) * NS)
     inside = (calendar.opens >= low) & (calendar.closes <= high)
     engine = set(
         zip(calendar.opens[inside].tolist(), calendar.closes[inside].tolist(), strict=True)
     )
     label = {}
-    for session in trading:
+    for session in (*before, *after):
         for interval in engine:
             if session.open <= interval[0] and interval[1] <= session.close:
                 label[interval] = session.trade_date
-    week = timedelta(days=7)
     reference = {}
     for segment in rc.segments(root, max(start - week, rc.FIRST), min(end + week, rc.LAST)):
         interval = (int(segment.open.timestamp()) * NS, int(segment.close.timestamp()) * NS)
@@ -51,11 +62,11 @@ def compare(root: str, start: date, end: date) -> dict:
         {
             "open": stamp(interval[0]),
             "close": stamp(interval[1]),
-            "rows": label[interval].isoformat(),
+            "rows": label[interval].isoformat() if interval in label else None,
             "reference": reference[interval].isoformat(),
         }
         for interval in sorted(engine & set(reference))
-        if label[interval] != reference[interval]
+        if label.get(interval) != reference[interval]
     ]
     return {
         "product": root,

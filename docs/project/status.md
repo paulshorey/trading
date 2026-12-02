@@ -22,22 +22,30 @@ indicators on three timeframes, rule-based swings of price, RSI, and CVD, an eng
 takes a decision every second, and a first decision model fitted walk-forward and replayed
 in that engine ([state of each step](roadmap.md#the-process-and-where-it-stands)).
 
-**No edge has been found.** The model has no skill over the hours a trade lasts, and its
-calibrated forecast is flat, so it opens no position. It finds a small predictability one
-minute ahead. The swings of RSI and of CVD added nothing detectable
-([results](results.md)). Staying flat is the rule to beat.
-
-**The evidence is thin.** One year of two products that move together gives 86 test dates;
-a difference between two forecasts is known to about ±0.05 of rank correlation. Paul's
-decision of November 27: no more years are bought; the model is trained on many products
-over the free year, and the clock becomes an input
-([decisions 13, 42, 43](roadmap.md#decisions)).
+**Staying flat is the benchmark.** Earlier GC/SI experiments found slight predictability
+one minute ahead. Extending the metals-only minute-end bracket test through November
+gave a raw rank correlation of −0.035 across 146 dates, with a 95% interval of −0.099 to
+0.034. The calibrated forecast was nonzero on 99,149 September–November decisions and
+had higher squared error than a flat forecast over that period. Portfolio replay remains pending.
+[Research results](results.md#does-extending-the-metals-control-through-november-reveal-bracket-skill)
 
 ## Next
 
-The [six-product experiment](six-product-experiment.md) advances step 6. Reproduce
-the metals control, extend the dates, compare metals-only and pooled training, then
-compare decision offsets. Validate energy clocks before scoring.
+Finish development run 16, the [six-product experiment](six-product-experiment.md) for
+step 6. Across all six products, the coverage audit counted 10,650,162 eligible ten-second
+rows with known bracket outcomes across 1,413 warm product-sessions, including 54 flagged
+sessions whose rows were ineligible. Coverage spans training and scoring dates from December
+31, 2025 to November 27, 2026. See `coverage-decisions.json` in
+`~/tmp_trading/six-product.uSvJBP/`.
+
+At the December 1 machine restart, the metals minute-end bracket forecasts and the pooled
+minute-end bracket fits through September were saved. The standard command starts a fresh run.
+The local recovery at `~/tmp_trading/recover16.tf6IAH/run.sh` verifies the original source and
+dataset identity, reuses the saved models, and logs progress in `progress.log`. After all
+forecasts are available, it validates the complete report before recording it in `research.run` 16.
+Finish the pooled and offset bracket comparisons and all one-minute comparisons, including the
+metals control, before choosing shared-portfolio replay, entry-book research, or new directional
+inputs. Final evaluation uses newly collected dates after freezing the model and policy.
 
 ## Open questions for Paul
 
@@ -120,8 +128,8 @@ Ingestion, its failures, and adding files: [ingestion.md](ingestion.md).
   stored contract-sessions and `uv run research ingest plan PRODUCT` for pending work.
 - **Baseline:** `~/tmp_trading/fingerprint-series.txt` has 1,020 lines. A rebuild by the
   same code must reproduce it.
-- **Model runs:** `research.run`; the latest yardstick completed historical control is run 13. Models and each row's
-  forecasts are in `data/models/yardstick/run-<n>/`.
+- **Model runs:** `research.run`. The historical control is in `data/models/yardstick/run-13/`.
+  The six-product models and forecasts are in `data/models/six-product/run-<id>/`.
 - **Services:** UI on 4400 and API on 4401 under `~/git/local-dev`.
 - `DATABENTO_API_KEY` is exported by `~/.secrets.sh`; the code does not use it yet.
 

@@ -312,9 +312,11 @@ class StageFeatures:
             )
         )
         if self.decision_inputs.specs:
+            root = root_of(chunk.contract)
+            self.decision_inputs.check(root, ends)
             features.update(
                 self.decision_inputs.values(
-                    root_of(chunk.contract), ends + self.pipeline.context.close_delay, features
+                    root, ends + self.pipeline.context.close_delay, features
                 )
             )
         candles = FAST_TF.frame(rows.products)["candles"]

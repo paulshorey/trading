@@ -9,6 +9,27 @@ record behind it. Add a section when a stage, a rebuild, or an experiment is fin
 withdrawn reversal design has its own record in
 [build-log-withdrawn.md](../archive/build-log-withdrawn.md).
 
+## The reference calendar (December 2, 2026)
+
+[Decision 45](roadmap.md#decisions); [guide and frozen test](reference-calendar.md).
+
+**Built.** The reference calendar of `trading1s` copied byte for byte: the CSV files under
+`strategy_core/reference/`, the resolver `reference_calendar.py` and its tests, the loader
+`calendar_store.py` and the tables of migration `0019`. New here: `calendar_inputs.py`,
+258 columns giving the seconds since and until each of 127 kinds of event and the
+session's open and close, switched on by `DecisionInputs(calendar=True)` and
+`research yardstick --calendar`; `reference_sessions.py` and `research calendar compare`,
+which set the sessions that build the stored rows against the reference's. No stage,
+source file or stored row changed, so nothing is rebuilt.
+
+**Checked.** Both projects resolve edition `3e30679e`. Every scheduled-open interval of
+GC, SI, PL, ES, NQ, YM, RTY, CL and NG from November 3, 2025 to November 27, 2026 is the
+same in both calendars. One second at a time equals a whole chunk in the engine. Every
+applicable event of seven products equals its occurrences at three instants. The load,
+the test counts and the real-data check are on the pull request.
+
+**Not run:** the comparison with and without the columns; run 16 was still fitting.
+
 ## The clock and session inputs (November 27, 2026)
 
 [Decision 43](roadmap.md#decisions); [spec](clock-spec.md), frozen before the build.

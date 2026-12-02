@@ -7,6 +7,49 @@ from pathlib import Path
 import psycopg
 
 
+def calendar(args) -> str | None:
+    """Run one `calendar` action and print its result. Returns why it failed, if it did."""
+    from strategy_core.reference_calendar import FIRST, LAST
+
+    from . import calendar_store
+
+    start, end = args.start or FIRST, args.end or LAST
+    if start > end:
+        raise ValueError(f"The range {start}..{end} is reversed")
+    if args.action in ("sessions", "events"):
+        if args.action == "sessions" and not args.product:
+            raise ValueError("Give --product for calendar sessions")
+        found = (
+            calendar_store.session_rows(args.product, start, end)
+            if args.action == "sessions"
+            else calendar_store.event_rows(start, end, args.product, args.event)
+        )
+        for record in found:
+            print(json.dumps(record))
+        return None
+    failed = None
+    if args.action == "check":
+        result = calendar_store.summary(start, end)
+        if result["problems"]:
+            failed = f"The reference calendar has {len(result['problems'])} problems"
+    elif args.action == "compare":
+        from . import reference_sessions
+
+        roots = [args.product] if args.product else reference_sessions.shared_products()
+        result = [reference_sessions.compare(root, start, end) for root in roots]
+        differ = [found["product"] for found in result if not found["agree"]]
+        if differ:
+            failed = f"Scheduled sessions differ for {', '.join(differ)}"
+    else:
+        from . import db
+
+        with db.connect() as conn:
+            db.migrate(conn)
+            result = calendar_store.load(conn, start, end)
+    print(json.dumps(result, indent=2))
+    return failed
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="research", description="Trading research runner")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -26,6 +69,18 @@ def main() -> None:
     p.add_argument("products", nargs="+")
     p.add_argument("--start", type=date.fromisoformat, required=True)
     p.add_argument("--end", type=date.fromisoformat, required=True)
+    p = sub.add_parser(
+        "calendar",
+        help="The reference calendar of sessions and events: check, print, store, or compare",
+        description="check: validate every reference file. sessions, events: print JSON Lines. "
+        "load: store this edition in PostgreSQL. compare: the sessions that build the stored "
+        "rows against the reference's (docs/project/reference-calendar.md).",
+    )
+    p.add_argument("action", choices=("check", "sessions", "events", "load", "compare"))
+    p.add_argument("--product", help="Product root; required for sessions")
+    p.add_argument("--start", type=date.fromisoformat, help="First trade date (default: first)")
+    p.add_argument("--end", type=date.fromisoformat, help="Last trade date (default: last)")
+    p.add_argument("--event", action="append", default=[], help="Limit events by name")
     p = sub.add_parser("db", help="PostgreSQL: status, migrate, or register downloaded files")
     p.add_argument("action", choices=("status", "migrate", "register"))
     p = sub.add_parser(
@@ -65,6 +120,11 @@ def main() -> None:
     p.add_argument("--rebuild", action="store_true", help="Build the dataset again")
     p.add_argument("--agreement", action="store_true", help="Compare price/RSI/CVD swing agreement")
     p.add_argument("--event-history", type=Path, help="Point-in-time event history CSV")
+    p.add_argument(
+        "--calendar",
+        action="store_true",
+        help="Compare the reference calendar's session and event clocks",
+    )
     p.add_argument("--no-horizons", action="store_true", help="Skip the horizon map")
     p = sub.add_parser(
         "policy",
@@ -98,6 +158,11 @@ def main() -> None:
             from .server import serve
 
             serve(args.port)
+            return
+        if args.command == "calendar":
+            failed = calendar(args)
+            if failed:
+                parser.exit(1, f"Error: {failed}\n")
             return
         from . import catalog, service
 
@@ -181,7 +246,11 @@ def main() -> None:
             history = (
                 EventHistory.read(args.event_history.read_bytes()) if args.event_history else None
             )
-            inputs = DecisionInputs(args.agreement, history) if args.agreement or history else None
+            inputs = (
+                DecisionInputs(args.agreement, history, args.calendar)
+                if args.agreement or history or args.calendar
+                else None
+            )
 
             result = yardstick.run(
                 args.products,

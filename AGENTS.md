@@ -85,8 +85,9 @@ everything per contract, so products can be added; each product also reads as on
 merge trades or prices of different delivery months. Products that move together (GC with
 SI, ES with NQ) are also read as pairs. The faster timeframe times an entry; the slower one
 sets the direction and the size of the move traded, so that the move is large against the
-spread and commission. Market data is Databento MBP-1 only (the one other input is a table
-of scheduled news release times), under the same rules for
+spread and commission. Market data is Databento MBP-1 only (the other inputs are tables of scheduled times: the
+dated venue clocks and the [reference calendar](docs/project/reference-calendar.md) of
+sessions and events), under the same rules for
 every product: every trade and every change to the best bid and ask, one price level deep
 (see `docs/project/engine.md#data-limits-mbp-1`). Trades build the rows and metrics;
 simulated orders fill at the book the exchange showed when they arrive. Validate trades

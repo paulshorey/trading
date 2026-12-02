@@ -160,6 +160,16 @@ data files, calendar version); closed trades; and one ML row per signal, holding
 feature-set version, the features as typed columns, the simulated outcome, and
 `decision_ns`/`exit_ns` for purged splits.
 
+## Reference calendar
+
+`market.calendar_*` (migration 0019) hold immutable editions of the
+[reference calendar](../../docs/project/reference-calendar.md): products, scheduled
+sessions, event types, resolved occurrences, contracts and sources, every table keyed by
+`edition`. The CSV files in `lib/strategy-core` are the source of truth;
+`uv run research calendar load` stores the edition of the checkout once. Unlike the rows
+above, these do not come from the DBN files. The older `market.clock_rule` and
+`market.clock_occurrence` (migration 0018) hold the dated venue clocks.
+
 ## Principles kept from the earlier proposal
 
 - Market times are UTC `bigint` nanoseconds; administrative times are `timestamptz`.

@@ -154,7 +154,7 @@ def added(names: list[str], kind: str) -> np.ndarray:
 
 def group_of(name: str) -> str:
     """The kind of input a feature is, by the engine's name of it."""
-    if name.startswith(("events.", "agreement.")):
+    if name.startswith(("events.", "agreement.", "calendar.")):
         return name.split(".", 1)[0]
     stage, base = StageFeatures.sources()[name], name.rsplit(".", 1)[-1]
     if hasattr(BY_NAME[stage], "SOURCE"):  # the swings of RSI and of CVD

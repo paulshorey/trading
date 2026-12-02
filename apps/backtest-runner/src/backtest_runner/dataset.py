@@ -451,6 +451,7 @@ def with_decision_inputs(data, inputs):
             for i, n in enumerate(names)
             if inputs.agreement and "_atr_3." in n and n.endswith((".dir", "_class", "_conf_age_s"))
         }
+        inputs.check(root, data["end"][rows])
         values = inputs.values(root, data["end"][rows] + EXECUTION.close_delay, features)
         for i, spec in enumerate(inputs.specs):
             extra[rows, i] = values[spec.name]

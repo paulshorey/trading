@@ -58,6 +58,8 @@ def test_event_editions_reschedule_cancel_and_disclose_unscheduled_events_as_of_
         history(row("a", "occurred", "30", "00"))
     with pytest.raises(ValueError, match="timezone"):
         timestamp("2026-05-04T10:00:00")
+    with pytest.raises(ValueError, match="timezone"):
+        timestamp("2026-05-04T10:00:00+05:99")
 
 
 def states():
@@ -241,3 +243,50 @@ def test_native_resume_verifies_dataset_locks_and_finishes_original_database_run
         assert conn.execute("SELECT id, finished_at IS NOT NULL FROM research.run").fetchall() == [
             (1, True)
         ]
+
+
+def test_indicator_audit_at_price_confirmation_ignores_later_or_boundary_confirmations(database):
+    from backtest_runner import db
+
+    tf = FRAMES[0]
+    f = states()
+    index, ordinal = 1, 60
+    name = prefix(tf, "atr_3")
+    # At this as-of row the price high was confirmed at ordinal 57; the leg began at 40.
+    assert (
+        f[name + ".dir"][index],
+        f[name + ".high_conf_age_s"][index],
+        f[name + ".low_conf_age_s"][index],
+    ) == (-1, 3, 20)
+    pub = timestamp("2026-05-04T10:00:00Z")
+    pivots = [(tf.name, "price", "high", "higher", 42.0, pub - 2 * NS, pub - NS, pub)]
+    variants = {prefix(tf, SERIES["rsi"]): 1, prefix(tf, SERIES["cvd"]): 2}
+    with db.connect(database) as conn:
+        conn.execute("CREATE SCHEMA market")
+        end = pub - dataset.EXECUTION.close_delay
+        for source, vid in (("rsi", 1), ("cvd", 2)):
+            table = "market.pivot_" + source + "_1s"
+            conn.execute(f"""CREATE TABLE {table}(contract_id int,variant_id int,
+                     slot_ordinal bigint,end_ns bigint,high_class int,high_conf_age_s int)""")
+            with conn.cursor() as cur:
+                cur.executemany(
+                    f"INSERT INTO {table} VALUES (%s,%s,%s,%s,%s,%s)",
+                    [
+                        (1, vid, 56, end - NS, 1, 2),
+                        (
+                            1,
+                            vid,
+                            57,
+                            end,
+                            -1 if source == "rsi" else None,
+                            3 if source == "rsi" else None,
+                        ),
+                        (1, vid, 58, end + NS, 1, 0),
+                        (2, vid, 57, end, 1, 1),
+                    ],
+                )
+        evidence = decision_replay.at_price_confirmation(
+            conn, 1, ordinal, tf, index, f, variants, pivots
+        )
+        assert "RSI lower high, 3 open seconds old" in evidence
+        assert "CVD waiting" in evidence

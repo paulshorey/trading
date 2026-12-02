@@ -16,7 +16,9 @@ from .features import FeatureSpec, Unit
 from .market import NS
 
 FIELDS = ("event_id", "event_type", "products", "status", "event_at", "known_at", "source")
-STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)")
+STAMP = re.compile(
+    r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)"
+)
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 

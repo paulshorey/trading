@@ -5,7 +5,9 @@
 `uv run research decision-replay ~/tmp_trading/decision-replay.html` exports a self-contained
 report for GC/SI, NQ/RTY and CL/NG. The default sample is May 4–8, 2026. Pass `--date YYYY-MM-DD`
 to examine one development session. Each example is the earliest matching minute end for the
-product across the sample. The report lists absent cases. It reads the front contract and stored
+product across the sample with a stored fast indicator snapshot at the price confirmation.
+Fast RSI/CVD states are archived at ten-second ends, so this audit selects fast price
+confirmations on that grid. The engine evaluates every second. The report lists absent cases. It reads the front contract and stored
 observations, without querying labels, trades taken, or future returns.
 
 An up-continuation example has an upward fast leg following a higher low, with price above
@@ -16,7 +18,9 @@ also requires a model forecast, a usable book, cost clearance and the portfolio'
 
 The charts end at the decision row. The table gives the extreme, confirming observation and
 first public timestamp of each latest pivot on the three timeframes. A slow pivot can predate
-the plotted window. Contract prices and CVD levels in the report are inspection context.
+the plotted window. Each timeframe also shows the last same-side indicator event already
+public when price confirmed, its age then in scheduled-open seconds, and the state at the
+selected decision. Contract prices and CVD levels in the report are inspection context.
 
 ## Test swing agreement
 
@@ -103,4 +107,3 @@ Run 16 uses an older artifact format. Its supported recovery additionally verifi
 retained feature matrix against every cached shard, the recognized frozen source and fit
 environment, the saved settings, and each model's training size. Older folds have no
 embedded row signature. Preserve their original filenames, matrix, and cache.
-

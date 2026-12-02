@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from strategy_core.decision_inputs import FRAMES, SERIES, agreement_values, prefix
 from strategy_core.market import NS, PX
+from strategy_core.pipeline import STEP_ROWS
 
 from . import dataset, db
 from .periods import check_period
@@ -108,7 +109,15 @@ def examples(features):
         masks[label + " slow veto"] = breakout & (f[slow + "trend"] == -sign)
     waiting = [v == 1 for k, v in agreements.items() if k.endswith("waiting") and ".1m@1s." in k]
     masks["waiting for confirmation"] = np.logical_or.reduce(waiting)
-    return {label: int(i[0]) for label, mask in masks.items() if len(i := np.flatnonzero(mask))}
+    # Select only examples where the active indicator state at the actual price
+    # confirmation can be read back. Fast RSI/CVD snapshots are stored on step ends.
+    conf_age = np.where(
+        f[fast + "dir"] == -1, f[fast + "high_conf_age_s"], f[fast + "low_conf_age_s"]
+    )
+    exact = np.isfinite(conf_age) & (conf_age % STEP_ROWS == 0)
+    return {
+        label: int(i[0]) for label, mask in masks.items() if len(i := np.flatnonzero(mask & exact))
+    }
 
 
 def snapshot(conn, cid, ordinal, end, f, index, variants):
@@ -194,16 +203,49 @@ def price_chart(conn, cid, end, ordinal, prices, tf):
     for t, px in points:
         if px is not None:
             command = "L" if previous == t - step * NS else "M"
-            path.append(f"{command}{x(t):.2f} {y(px):.2f}")
+            point = f"{command}{x(t):.2f} {y(px):.2f}"
+            path.append(point + "l0 0" if command == "M" else point)
         previous = t if px is not None else None
     return (
         '<svg role="img" aria-label="Observed closes and confirmed price levels" '
-        'viewBox="0 0 740 120"><path fill="none" stroke="#136767" d="'
+        'viewBox="0 0 740 120"><path fill="none" stroke="#136767" stroke-linecap="round" d="'
         + " ".join(path)
         + '"/>'
         + "".join(parts)
-        + "</svg>"
+        + f'<text x="0" y="119">{iso(end - width)[11:19]}</text>'
+        + f'<text x="620" text-anchor="end" y="119">{iso(end)[11:19]} UTC</text></svg>'
     )
+
+
+def at_price_confirmation(conn, cid, ordinal, tf, index, features, variants, pivots):
+    """Read the active indicator comparator on the price confirmation's own published row."""
+    price = prefix(tf, "atr_3")
+    direction = features[f"{price}.dir"][index]
+    if direction not in (-1, 1):
+        return "Price pivot unavailable"
+    side, opposite = ("high", "low") if direction == -1 else ("low", "high")
+    age = features[f"{price}.{side}_conf_age_s"][index]
+    boundary = features[f"{price}.{opposite}_conf_age_s"][index]
+    if not np.isfinite(age) or not np.isfinite(boundary):
+        return "Price pivot history incomplete"
+    pivot = next(r for r in pivots if r[:3] == (tf.name, "price", side))
+    cutoff = (ordinal - int(age)) // tf.seconds
+    after = (ordinal - int(boundary)) // tf.seconds
+    text = [f"At the {pivot[3]} price {side} confirmation ({iso(pivot[-1])})"]
+    for source, scale in SERIES.items():
+        row = conn.execute(
+            f"""SELECT {side}_class,{side}_conf_age_s FROM market.pivot_{source}_{tf.rows}
+                WHERE contract_id=%s AND variant_id=%s AND slot_ordinal=%s AND end_ns=%s""",
+            (cid, variants[prefix(tf, scale)], cutoff, pivot[-1] - dataset.EXECUTION.close_delay),
+        ).fetchone()
+        if not row:
+            state = "snapshot unavailable"
+        elif row[1] is None or row[1] >= (cutoff - after) * tf.seconds:
+            state = "waiting"
+        else:
+            state = f"{CLASS[row[0]]} {side}, {row[1]} open seconds old"
+        text.append(f"{source.upper()} {state}")
+    return " · ".join(text)
 
 
 def render_example(conn, cid, symbol, ordinal, end, f, index, variants, label):
@@ -230,7 +272,11 @@ def render_example(conn, cid, symbol, ordinal, end, f, index, variants, label):
             state = "waiting" if wait == 1 else CLASS.get(cls, "unclassified")
             relation = {0: "differs", 1: "agrees"}.get(agrees, "unknown")
             text.append(f"{src.upper()} {state} ({relation})")
-        blocks.append(f"<p><b>{tf.name}</b> · price trend {trend:g} · {' · '.join(text)}</p>")
+        anchor = at_price_confirmation(conn, cid, ordinal, tf, index, f, variants, pivots)
+        blocks.append(
+            f"<p><b>{tf.name}</b> · {escape(anchor)}<br>"
+            f"At the decision · price trend {trend:g} · {' · '.join(text)}</p>"
+        )
     blocks.append(
         "<table><thead><tr>"
         + "".join(
@@ -298,7 +344,8 @@ def render(day, output: Path, products=PRODUCTS):
         "th,td{padding:.3em .65em;text-align:left;white-space:nowrap}"
         "td{font-variant-numeric:tabular-nums}"
         "tr:nth-child(even){background:#f1f5f4}</style><h1>Decision replay</h1>"
-        f"<p>{dates[0]} through {dates[-1]}. First matching minute end per case and product. UTC. "
+        f"<p>{dates[0]} through {dates[-1]}. First matching minute end per case and product "
+        "with an archived confirmation snapshot. Times are UTC. "
         "The continuation level is the fast confirmed high for an up move or low for a down move. "
         "Dots mark extremes. Dashed lines begin when each level became public.</p>"
         + "".join(blocks)

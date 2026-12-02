@@ -209,6 +209,25 @@ def atomic_save(path, write):
             tmp.unlink(missing_ok=True)
 
 
+def verify_shards(paths, folder, *, create=False):
+    manifest = folder / "sessions.json"
+    if not create and not manifest.exists():
+        raise ValueError("Missing session manifest for saved fits")
+    fingerprints = []
+    for code, path in paths:
+        with path.open("rb") as stream:
+            fingerprints.append(
+                [code, path.name, hashlib.file_digest(stream, "sha256").hexdigest()]
+            )
+    if manifest.exists():
+        if json.loads(manifest.read_bytes()) != fingerprints:
+            raise ValueError("Saved session shard checksum differs")
+    elif any(folder.glob("*.joblib")):
+        raise ValueError("Missing session manifest for saved fits")
+    else:
+        atomic_save(manifest, lambda stream: stream.write(json.dumps(fingerprints).encode()))
+
+
 def run(log=print, *, resume_run=None):
     check_period(DEV_START, DEV_END)
     root = yardstick.MODELS.parent / "six-product"
@@ -287,21 +306,8 @@ def run(log=print, *, resume_run=None):
                 raise ValueError("Saved dataset identity differs")
             manifest = folder / "sessions.json"
             paths = session_files(selection, log, cached_only=legacy or manifest.exists())
-            fingerprints = []
-            for code, path in paths:
-                with path.open("rb") as stream:
-                    fingerprints.append(
-                        [code, path.name, hashlib.file_digest(stream, "sha256").hexdigest()]
-                    )
-            if manifest.exists():
-                if json.loads(manifest.read_bytes()) != fingerprints:
-                    raise ValueError("Saved session shard checksum differs")
-            elif not legacy:
-                if any(folder.glob("*.joblib")):
-                    raise ValueError("Missing session manifest for saved fits")
-                atomic_save(
-                    manifest, lambda stream: stream.write(json.dumps(fingerprints).encode())
-                )
+            if not legacy:
+                verify_shards(paths, folder, create=True)
             out = {
                 "run_id": run_id,
                 "period": [start.isoformat(), end.isoformat()],
@@ -598,8 +604,10 @@ def report_saved(run_id, log=print):
     if key != settings["dataset_key"]:
         raise ValueError(f"Six-product run {run_id} was built from a different dataset")
     paths = session_files(selection, log, cached_only=True)
-    data = load_metadata(paths, tuple(names.index(name) for name in yardstick.GATE))
     folder = yardstick.MODELS.parent / "six-product" / f"run-{run_id}"
+    if "training_identity" in settings:
+        verify_shards(paths, folder)
+    data = load_metadata(paths, tuple(names.index(name) for name in yardstick.GATE))
     out = {
         "run_id": run_id,
         "period": [start.isoformat(), end.isoformat()],

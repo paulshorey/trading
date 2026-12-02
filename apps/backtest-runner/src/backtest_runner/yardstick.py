@@ -270,7 +270,10 @@ def held_out(fit, x, y, day, forward: bool) -> np.ndarray:
             last, first = day[train].max(), day[block].min()
             if not ((day > last) & (day < first)).any():
                 raise AssertionError("a full date must lie between the fit and its forecast")
-        outside[block] = fit(x[train], y[train], day[train]).predict(x[block])
+        columns = np.flatnonzero(np.isfinite(x[train]).any(axis=0))
+        if len(columns):
+            model = fit(x[np.ix_(train, columns)], y[train], day[train])
+            outside[block] = model.predict(x[np.ix_(block, columns)])
     return outside
 
 

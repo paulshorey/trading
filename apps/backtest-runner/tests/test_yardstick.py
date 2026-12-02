@@ -563,6 +563,7 @@ def test_six_product_fold_training_matches_the_yardstick(tmp_path, monkeypatch):
     day = np.repeat(np.arange(40), 6)
     x = rng.normal(size=(len(day), 8)).astype(np.float32)
     x[:, 3] = np.nan
+    x[:90, 4] = np.nan  # absent in early calibration blocks, present in the outer fit
     y = x[:, 2] + rng.normal(size=len(day))
     train, test = np.arange(180), np.arange(180, len(day))
     monkeypatch.setattr(

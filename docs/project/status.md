@@ -51,8 +51,9 @@ inputs. Final evaluation uses newly collected dates after freezing the model and
 Steps 5 and 6 can be inspected while the fit runs. The
 [decision replay and input specification](decision-replay.md) describes the six-product
 chart audit, the opt-in swing-agreement comparison, and the format for historical event
-revisions. The event history is being collected separately. New input families have not
-yet been evaluated for trading performance.
+revisions. Run 18 exercised all 24 agreement inputs on six GC sessions, with two scored
+dates. The event history is being collected separately. The full development comparison
+and after-cost test remain open.
 
 ## Open questions for Paul
 

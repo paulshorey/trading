@@ -30,6 +30,21 @@ whose paired interval spans zero. Run 16 is still computing the remaining compar
 See also: [roadmap](roadmap.md) for the plan and what each result means for it, and
 [build-log](build-log.md) for how things were built.
 
+## Can an explicit swing-agreement fit be trained and replayed?
+
+This integration check covers six GC sessions from April 27 through May 4, 2026.
+Run 17 exposed a calibration block with a feature missing on all its training rows.
+Run 18 repeated the same dates and inputs after selecting available columns inside each
+calibration block. All fits completed. Of 8,280 minute ends, 7,884 met decision eligibility.
+The model used the original 1,593 columns and 24 optional swing-agreement columns.
+
+Only May 1 and May 4 were scored. The paired raw rank differences with agreement were
++0.0137 at the bracket horizon and −0.0036 at 60 seconds. Two trade dates establish
+that the comparison runs end to end. The full development comparison and after-cost
+portfolio evaluation remain open. All variant results and the model are in
+`research.run` 18 and `data/models/yardstick/run-18/`. See the
+[predeclared rule and sample replay](decision-replay.md).
+
 ## Does pooling the six products improve the minute-end bracket forecast?
 
 Two completed run 16 variants scored the same 1,143,409 eligible minute ends on 146

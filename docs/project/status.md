@@ -39,13 +39,21 @@ sessions whose rows were ineligible. Coverage spans training and scoring dates f
 `~/tmp_trading/six-product.uSvJBP/`.
 
 At the December 1 machine restart, the metals minute-end bracket forecasts and the pooled
-minute-end bracket fits through September were saved. The standard command starts a fresh run.
+minute-end bracket fits through September were saved. The standard command starts a fresh run. A stopped run can now resume with
+`uv run research six-product --resume-run 16` from its original artifact directory.
 The local recovery at `~/tmp_trading/recover16.tf6IAH/run.sh` verifies the original source and
 dataset identity, reuses the saved models, and logs progress in `progress.log`. After all
 forecasts are available, it validates the complete report before recording it in `research.run` 16.
 Finish the pooled and offset bracket comparisons and all one-minute comparisons, including the
 metals control, before choosing shared-portfolio replay, entry-book research, or new directional
 inputs. Final evaluation uses newly collected dates after freezing the model and policy.
+
+Steps 5 and 6 can be inspected while the fit runs. The
+[decision replay and input specification](decision-replay.md) describes the six-product
+chart audit, the opt-in swing-agreement comparison, and the format for historical event
+revisions. Run 18 exercised all 24 agreement inputs on six GC sessions, with two scored
+dates. The event history is being collected separately. The full development comparison
+and after-cost test remain open.
 
 ## Open questions for Paul
 

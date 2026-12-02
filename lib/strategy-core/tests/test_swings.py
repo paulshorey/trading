@@ -1059,6 +1059,30 @@ def test_series_swings_are_identical_in_any_chunking_and_scale_invariant(days, w
             eb = events_of(other, stage.NAME)[0]
             for name in ("kind", "slot_ordinal", "seq", "ext_ordinal", "class", "run", "trend"):
                 np.testing.assert_array_equal(eb[name], ea[name], err_msg=f"{stage.NAME} {name}")
+    # The optional agreement columns only read each timeframe's published classes and ages.
+    # Reuse these actual price/size-scaled paths and the differently chunked runs.
+    from strategy_core.decision_inputs import FRAMES, agreement_values, prefix
+    from strategy_core.decision_inputs import SERIES as SCALES
+
+    def paired(parts):
+        fields = {}
+        for tf in FRAMES:
+            for scale in ("atr_3", *SCALES.values()):
+                stage_name = next(
+                    s.NAME for s in BRANCH if getattr(s, "VARIANT", None) == f"{tf.stream}_{scale}"
+                )
+                for name in ("dir", "high_class", "low_class", "high_conf_age_s", "low_conf_age_s"):
+                    fields[prefix(tf, scale) + "." + name] = np.concatenate(
+                        [swings.as_float(part.tables[stage_name], name) for part in parts]
+                    )
+        return agreement_values(fields)
+
+    expected = paired(whole)
+    assert any(np.isfinite(v).any() for k, v in expected.items() if k.endswith(".agrees"))
+    for parts in (*scaled, stepwise, head + tail):
+        for key, values in paired(parts).items():
+            np.testing.assert_array_equal(values, expected[key], err_msg=key)
+
     # a CVD level is in contracts: it scales with size, which is why it is context
     stage = next(s for s in SERIES if s.SOURCE == CVD and s.TF.rows == "10s" and s.K == 1)
     a, an = join(whole, stage.NAME)

@@ -437,3 +437,24 @@ def cached(
     meta.write_text(json.dumps({k: v for k, v in data.items() if k not in ARRAYS}))
     log(f"Dataset: wrote {path.relative_to(ROOT)}")
     return data | {"cache_key": key}
+
+
+def with_decision_inputs(data, inputs):
+    """Append columns on the original eligible and ineligible rows, without rebuilding targets."""
+    names = data["names"]
+    extra = np.full((len(data["end"]), len(inputs.specs)), np.nan, np.float32)
+    for code, root in enumerate(data["products"]):
+        rows = np.flatnonzero(data["product"] == code)
+        # Pass column views only for the swing fields used by this overlay.
+        features = {
+            n: data["x"][rows, i]
+            for i, n in enumerate(names)
+            if inputs.agreement and "_atr_3." in n and n.endswith((".dir", "_class", "_conf_age_s"))
+        }
+        values = inputs.values(root, data["end"][rows] + EXECUTION.close_delay, features)
+        for i, spec in enumerate(inputs.specs):
+            extra[rows, i] = values[spec.name]
+    return data | {
+        "names": [*names, *(s.name for s in inputs.specs)],
+        "x": np.column_stack((data["x"], extra)),
+    }

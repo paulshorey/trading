@@ -7,7 +7,8 @@ so are the findings inside each.
 
 **Staying flat is still the rule to beat.** The extended GC/SI minute-end control
 shows no detectable bracket-horizon skill across 146 development test dates through
-November 27. The six-product and decision-offset comparisons in run 16 are pending.
+November 27. The pooled minute-end bracket comparison has a positive point estimate
+whose paired interval spans zero. Run 16 is still computing the remaining comparisons.
 
 ## Summary
 
@@ -28,6 +29,33 @@ November 27. The six-product and decision-offset comparisons in run 16 are pendi
 
 See also: [roadmap](roadmap.md) for the plan and what each result means for it, and
 [build-log](build-log.md) for how things were built.
+
+## Can an explicit swing-agreement fit be trained and replayed?
+
+This integration check covers six GC sessions from April 27 through May 4, 2026.
+Run 17 exposed a calibration block with a feature missing on all its training rows.
+Run 18 repeated the same dates and inputs after selecting available columns inside each
+calibration block. All fits completed. Of 8,280 minute ends, 7,884 met decision eligibility.
+The model used the original 1,593 columns and 24 optional swing-agreement columns.
+
+Only May 1 and May 4 were scored. The paired raw rank differences with agreement were
++0.0137 at the bracket horizon and −0.0036 at 60 seconds. Two trade dates establish
+that the comparison runs end to end. The full development comparison and after-cost
+portfolio evaluation remain open. All variant results and the model are in
+`research.run` 18 and `data/models/yardstick/run-18/`. See the
+[predeclared rule and sample replay](decision-replay.md).
+
+## Does pooling the six products improve the minute-end bracket forecast?
+
+Two completed run 16 variants scored the same 1,143,409 eligible minute ends on 146
+development dates. Across all six products, raw bracket rank correlation was −0.0178
+for the GC/SI-trained model and +0.0160 for the six-product-trained model. The paired
+difference was +0.0338 (95% interval −0.0042 to +0.0761, 1,000 joint trade-date draws).
+The six-product model's point estimates were −0.0225 in metals, +0.0215 in indices and
++0.0258 in energy. The interval includes zero. The after-cost portfolio and one-minute
+forecast questions remain open. See the [experiment definition](six-product-experiment.md).
+Evidence is in the two saved minute-end bracket archives under
+`data/models/six-product/run-16/` and `~/tmp_trading/minute-pooling.cBoJp2/comparison.json`.
 
 ## Does extending the metals control through November reveal bracket skill?
 

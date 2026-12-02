@@ -287,6 +287,7 @@ class Engine:
             feed_latency=c.feed_latency,
             close_delay=c.close_delay,
             config=self.feature_config,
+            decision_inputs=getattr(self.strategy, "decision_inputs", None),
         )
 
     def abandon(self, reason: str) -> None:

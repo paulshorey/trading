@@ -28,6 +28,7 @@ import numpy as np
 from . import venue_clock
 from .bars import AggregationReport
 from .columns import Table
+from .decision_inputs import DecisionInputs
 from .engine import MarketChunk
 from .features import FeatureConfig, FeatureFrame, FeatureSpec, Unit
 from .market import NS, SessionCalendar
@@ -223,7 +224,9 @@ class StageFeatures:
         feed_latency: int,
         close_delay: int,
         config: FeatureConfig | None = None,
+        decision_inputs: DecisionInputs | None = None,
     ):
+        self.decision_inputs = decision_inputs or DecisionInputs()
         self.pipeline = Pipeline(
             calendar,
             feed_latency=feed_latency,
@@ -275,7 +278,7 @@ class StageFeatures:
         out = of(self.SECONDLY)
         for timeframe, group in self.STEPWISE.items():  # each timeframe's features, then its age
             out += [*of(group), self.AGES[timeframe]]
-        return [*out, *venue_clock.SPECS]
+        return [*out, *venue_clock.SPECS, *self.decision_inputs.specs]
 
     @classmethod
     def sources(cls) -> dict[str, str]:
@@ -308,6 +311,12 @@ class StageFeatures:
                 root_of(chunk.contract), self.pipeline.context.calendar, ends
             )
         )
+        if self.decision_inputs.specs:
+            features.update(
+                self.decision_inputs.values(
+                    root_of(chunk.contract), ends + self.pipeline.context.close_delay, features
+                )
+            )
         candles = FAST_TF.frame(rows.products)["candles"]
         return FeatureFrame(ends, features, {"close": candles.close} | context)
 

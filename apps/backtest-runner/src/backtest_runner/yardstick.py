@@ -154,6 +154,8 @@ def added(names: list[str], kind: str) -> np.ndarray:
 
 def group_of(name: str) -> str:
     """The kind of input a feature is, by the engine's name of it."""
+    if name.startswith(("events.", "agreement.")):
+        return name.split(".", 1)[0]
     stage, base = StageFeatures.sources()[name], name.rsplit(".", 1)[-1]
     if hasattr(BY_NAME[stage], "SOURCE"):  # the swings of RSI and of CVD
         return "series"
@@ -268,7 +270,10 @@ def held_out(fit, x, y, day, forward: bool) -> np.ndarray:
             last, first = day[train].max(), day[block].min()
             if not ((day > last) & (day < first)).any():
                 raise AssertionError("a full date must lie between the fit and its forecast")
-        outside[block] = fit(x[train], y[train], day[train]).predict(x[block])
+        columns = np.flatnonzero(np.isfinite(x[train]).any(axis=0))
+        if len(columns):
+            model = fit(x[np.ix_(train, columns)], y[train], day[train])
+            outside[block] = model.predict(x[np.ix_(block, columns)])
     return outside
 
 
@@ -513,7 +518,9 @@ def horizon_map(data: dict, usable: np.ndarray, log) -> dict:
     horizon, and the move ahead in R), fitted on all features and on each kind alone."""
     names, x, day, product = data["names"], data["x"], data["day"], data["product"]
     kinds = np.array([group_of(n) for n in names])
-    columns = {"all": np.arange(len(names))} | {g: np.flatnonzero(kinds == g) for g in GROUPS}
+    columns = {"all": np.arange(len(names))} | {
+        g: np.flatnonzero(kinds == g) for g in (*GROUPS, *sorted(set(kinds) - set(GROUPS)))
+    }
     aims = {f"{h}s": data["moves"][:, j] for j, h in enumerate(dataset.HORIZONS_S)}
     aims["bracket"] = data["y"]
     out: dict = {"features": {g: len(c) for g, c in columns.items()}, "skill": {}}
@@ -611,9 +618,13 @@ def run(
     log=lambda line: None,
     rebuild: bool = False,
     horizons: bool = True,
+    decision_inputs=None,
 ) -> dict:
     check_period(start, end)
     products = list(dict.fromkeys(products))
+    run_settings = settings(start, end)
+    if decision_inputs and decision_inputs.specs:
+        run_settings["decision_inputs"] = decision_inputs.identity()
     with db.connect(url) as conn:  # recorded before anything is read
         run_id = conn.execute(
             """INSERT INTO research.run (kind, products, period, settings, code_sha256)
@@ -621,19 +632,21 @@ def run(
             (
                 products,
                 DateRange(start, end + timedelta(days=1)),
-                Jsonb(settings(start, end)),
+                Jsonb(run_settings),
                 code_digest(),
             ),
         ).fetchone()[0]
         conn.commit()
     started = time.time()
     data = dataset.cached(products, start, end, workers, url, log, rebuild)
+    if decision_inputs and decision_inputs.specs:
+        data = dataset.with_decision_inputs(data, decision_inputs)
     names, x, y, day, product = data["names"], data["x"], data["y"], data["day"], data["product"]
     usable = (data["why"] == dataset.ELIGIBLE) & (data["state"] == targets.KNOWN)
     out: dict = {
         "run_id": run_id,
         "period": data["period"],
-        "settings": settings(start, end),
+        "settings": run_settings,
         "sessions": data["sessions"],
         "features": len(names),
         "rows": counts(data),
@@ -663,8 +676,13 @@ def run(
     # without it: the same model on the other features, and the paired difference
     kept_forecasts = {"trees": forecast}
     out["added_inputs"] = {}
-    for kind in ADDED:
-        new = added(names, kind)
+    families = (
+        {spec.name.split(".", 1)[0] for spec in decision_inputs.specs} if decision_inputs else set()
+    )
+    for kind in sorted(families) if families else ADDED:
+        new = (
+            np.array([n.startswith(kind + ".") for n in names]) if families else added(names, kind)
+        )
         if not new.any() or new.all():
             continue
         without, _ = walk_forward(x[:, ~new], y, day, usable, fit_trees)
@@ -717,6 +735,7 @@ def run(
             | {
                 "names": names,
                 "ready": dataset.readiness(names),
+                "decision_inputs": decision_inputs,
                 "venue_clock_revision": venue_clock.EDITION,
                 "settings": out["settings"],
                 # what reproduces it: the commit its code was (with uncommitted changes or

@@ -92,6 +92,10 @@ class ModelPolicy:
             self.loaded.update(kept)
         return self.loaded
 
+    @property
+    def decision_inputs(self):
+        return self.model().get("decision_inputs")
+
     def required(self) -> tuple[str, ...]:
         return (*self.model()["names"], *self.gate)
 
@@ -167,6 +171,10 @@ def readiness(kept: dict) -> list[str]:
 
 
 def check_clock_edition(kept):
+    inputs = kept.get("decision_inputs")
+    recorded = kept.get("settings", {}).get("decision_inputs")
+    if recorded != (inputs.identity() if inputs else None):
+        raise ValueError("Model decision input definitions differ from its training edition")
     revision = kept.get("venue_clock_revision")
     if revision and revision != venue_clock.EDITION:
         raise ValueError(f"Model requires venue clock edition {revision} from its training commit.")
@@ -183,6 +191,8 @@ def incompatible(artifact: Path, offered: set[str] | None = None) -> str | None:
     except ValueError as error:
         return str(error)
     offered = set(StageFeatures.sources()) if offered is None else offered
+    if inputs := kept.get("decision_inputs"):
+        offered = offered.union(spec.name for spec in inputs.specs)
     missing = sorted({n for n in (*used(kept), *readiness(kept)) if n not in offered})
     if not missing:
         return None

@@ -1,8 +1,14 @@
 """Predeclared six-product walk-forward experiment (docs/project/six-product-experiment.md)."""
 
 import contextlib
+import fcntl
+import hashlib
+import inspect
+import json
+import os
 import tempfile
 from datetime import timedelta
+from importlib.metadata import version
 from pathlib import Path
 
 import joblib
@@ -92,6 +98,25 @@ def load_rows(paths, names, folder):
     return data, x
 
 
+def legacy_rows(paths, names, folder):
+    """Older fits had no shard manifest. Check each feature bit against the retained fit matrix."""
+    data = load_metadata(paths)
+    shape = len(data["day"]), len(names)
+    matrices = [p for p in folder.glob("tmp*/features") if p.stat().st_size == np.prod(shape) * 4]
+    if len(matrices) != 1:
+        raise ValueError("Expected one original legacy fit matrix to verify the decision rows")
+    x = np.memmap(matrices[0], dtype="float32", mode="r", shape=shape)
+    offset = 0
+    for _, path in paths:
+        with np.load(path) as shard:
+            block = shard["x"]
+            stop = offset + len(block)
+            if not np.array_equal(x[offset:stop].view(np.uint32), block.view(np.uint32)):
+                raise ValueError(f"Legacy fit matrix differs from {path.name}")
+            offset = stop
+    return data, x
+
+
 def batches(rows):
     for lo in range(0, len(rows), 2048):
         yield rows[lo : lo + 2048]
@@ -137,78 +162,232 @@ def score_fold(x, data, target, train_rows, test_rows, bracket, folder):
     return value, calibrated, artifacts
 
 
-def run(log=print):
+# Run 16 predates self-identifying fold files. Its estimator, folding and row-selection
+# functions were checked against the frozen source before adding restart support.
+LEGACY_SOURCE = "4acd9723d85900c030a0c99d563f51909e8c88fa50f8cd267250709bb3e1d405"
+LEGACY_FIT = "94ca2ca0f4d68ef329d472b24ce150e9757a5f7b8377932e0fba58d6251cd76a"
+
+
+def training_identity():
+    digest = hashlib.sha256()
+    for func in (
+        batches,
+        train,
+        predict,
+        score_fold,
+        score_rows_by_month,
+        yardstick.month_days,
+        yardstick.folds,
+        yardstick.fit_trees,
+        yardstick.fit_coarse,
+        yardstick.blocks,
+        yardstick.slope_of,
+        yardstick.daily,
+    ):
+        digest.update(inspect.getsource(func).encode())
+    for package in ("numpy", "scipy", "scikit-learn", "joblib"):
+        digest.update(f"{package}={version(package)}".encode())
+    digest.update((dataset.ROOT / "uv.lock").read_bytes())
+    return digest.hexdigest()
+
+
+def atomic_save(path, write):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        tmp = Path(stream.name)
+        try:
+            write(stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+            stream.close()
+            os.replace(tmp, path)
+            directory = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def run(log=print, *, resume_run=None):
     check_period(DEV_START, DEV_END)
+    root = yardstick.MODELS.parent / "six-product"
     with db.connect() as conn:
-        selection = dataset.select(conn, PRODUCTS, DEV_START, DEV_END, 10)
-        names = selection["names"]
-        settings = yardstick.settings() | {
-            "variants": VARIANTS,
-            "row_seconds": 10,
-            "dataset": dataset.settings(10),
-            "source": yardstick.source_revision(),
-            "dataset_key": dataset.cache_key(
-                list(PRODUCTS), DEV_START, DEV_END, names, selection["inputs"], 10
-            ),
-        }
-        run_id = conn.execute(
-            """INSERT INTO research.run (kind,products,period,settings,code_sha256)
-               VALUES ('six-product',%s,%s,%s,%s) RETURNING id""",
-            (
-                list(PRODUCTS),
-                DateRange(DEV_START, DEV_END + timedelta(days=1)),
-                Jsonb(settings),
-                yardstick.code_digest(),
-            ),
-        ).fetchone()[0]
-        conn.commit()
-    folder = yardstick.MODELS.parent / "six-product" / f"run-{run_id}"
-    folder.mkdir(parents=True)
-    paths = session_files(selection, log)
-    out = {
-        "run_id": run_id,
-        "period": [DEV_START.isoformat(), DEV_END.isoformat()],
-        "settings": settings,
-        "sessions": selection["sessions"],
-    }
-    with tempfile.TemporaryDirectory(dir=folder) as tmp:
-        data, x = load_rows(paths, names, Path(tmp))
-        day, product = data["day"], data["product"]
-        gates = x[:, [names.index(n) for n in yardstick.GATE]]
-        for target_name in ("y", "move"):
-            target = data[target_name]
-            for variant in VARIANTS:
-                raw = np.full(len(day), np.nan)
-                calibrated = np.full(len(day), np.nan)
-                for month, fit_rows, score_rows, _ in score_rows_by_month(
-                    data, target_name, variant
-                ):
-                    if not len(fit_rows) or not len(score_rows):
-                        raise ValueError(f"No usable rows for {variant} {month} {target_name}")
-                    log(f"Fitting {variant} {target_name} month {month}, {len(fit_rows)} rows")
-                    raw[score_rows], values, artifacts = score_fold(
-                        x, data, target, fit_rows, score_rows, target_name == "y", tmp
+        if resume_run is None:
+            selection = dataset.select(conn, PRODUCTS, DEV_START, DEV_END, 10)
+            settings = yardstick.settings() | {
+                "variants": VARIANTS,
+                "row_seconds": 10,
+                "dataset": dataset.settings(10),
+                "source": yardstick.source_revision(),
+                "training_identity": training_identity(),
+                "dataset_key": dataset.cache_key(
+                    list(PRODUCTS), DEV_START, DEV_END, selection["names"], selection["inputs"], 10
+                ),
+            }
+            run_id = conn.execute(
+                """INSERT INTO research.run (kind,products,period,settings,code_sha256)
+                   VALUES ('six-product',%s,%s,%s,%s) RETURNING id""",
+                (
+                    list(PRODUCTS),
+                    DateRange(DEV_START, DEV_END + timedelta(days=1)),
+                    Jsonb(settings),
+                    yardstick.code_digest(),
+                ),
+            ).fetchone()[0]
+            folder = root / f"run-{run_id}"
+            folder.mkdir(parents=True)
+        else:
+            run_id = resume_run
+            folder = root / f"run-{run_id}"
+        if not conn.execute("SELECT pg_try_advisory_lock(%s, %s)", (68321, run_id)).fetchone()[0]:
+            raise ValueError(f"Six-product run {run_id} already has an active worker")
+        row = conn.execute(
+            """SELECT products, period, settings, code_sha256, finished_at, result
+               FROM research.run WHERE id=%s AND kind='six-product'""",
+            (run_id,),
+        ).fetchone()
+        if not row:
+            raise ValueError(f"No saved six-product run {run_id}")
+        products, period, settings, digest, finished, result = row
+        if finished:
+            return result
+        if not folder.is_dir():
+            raise ValueError(f"Use the original model artifact directory: {folder}")
+        with (folder / "resume.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise ValueError(f"Six-product run {run_id} already has an active worker") from exc
+            conn.commit()
+            start, end = period.lower, period.upper - timedelta(days=1)
+            check_period(start, end)
+            current = yardstick.settings(start, end) | {
+                "dataset": dataset.settings(10),
+                "variants": VARIANTS,
+                "row_seconds": 10,
+            }
+            if tuple(products) != PRODUCTS or any(
+                settings.get(k) != v for k, v in json.loads(json.dumps(current)).items()
+            ):
+                raise ValueError("Six-product experiment definition differs from the saved run")
+            identity = training_identity()
+            legacy = "training_identity" not in settings
+            if legacy:
+                if digest != LEGACY_SOURCE or identity != LEGACY_FIT:
+                    raise ValueError("Unrecognized legacy training source or environment")
+            elif settings["training_identity"] != identity or digest != yardstick.code_digest():
+                raise ValueError("Training source or environment differs from the saved run")
+            if resume_run is not None:
+                selection = dataset.select(conn, products, start, end, 10)
+            names = selection["names"]
+            if settings["dataset_key"] != dataset.cache_key(
+                products, start, end, names, selection["inputs"], 10
+            ):
+                raise ValueError("Saved dataset identity differs")
+            manifest = folder / "sessions.json"
+            paths = session_files(selection, log, cached_only=legacy or manifest.exists())
+            fingerprints = []
+            for code, path in paths:
+                with path.open("rb") as stream:
+                    fingerprints.append(
+                        [code, path.name, hashlib.file_digest(stream, "sha256").hexdigest()]
                     )
-                    if values is not None:
-                        calibrated[score_rows] = values
-                    joblib.dump(
-                        {"names": names, "models": artifacts, "settings": settings},
-                        folder / f"{target_name}-{variant}-{month}.joblib",
-                    )
-                np.savez(
-                    folder / f"{target_name}-{variant}.npz",
-                    end=data["end"],
-                    product=product,
-                    raw=raw,
-                    calibrated=calibrated,
+            if manifest.exists():
+                if json.loads(manifest.read_bytes()) != fingerprints:
+                    raise ValueError("Saved session shard checksum differs")
+            elif not legacy:
+                if any(folder.glob("*.joblib")):
+                    raise ValueError("Missing session manifest for saved fits")
+                atomic_save(
+                    manifest, lambda stream: stream.write(json.dumps(fingerprints).encode())
                 )
-        del x
-    report_artifacts(out, data, gates, folder, log)
-    with db.connect() as conn:
-        conn.execute(
-            "UPDATE research.run SET finished_at=now(),result=%s WHERE id=%s", (Jsonb(out), run_id)
-        )
-    return out
+            out = {
+                "run_id": run_id,
+                "period": [start.isoformat(), end.isoformat()],
+                "settings": settings,
+                "sessions": selection["sessions"],
+            }
+            with tempfile.TemporaryDirectory(dir=folder) as tmp:
+                data, x = (
+                    legacy_rows(paths, names, folder)
+                    if legacy
+                    else load_rows(paths, names, Path(tmp))
+                )
+                gates = x[:, [names.index(n) for n in yardstick.GATE]]
+                for target in ("y", "move"):
+                    for variant in VARIANTS:
+                        fit_variant(
+                            x, data, names, settings, folder, tmp, target, variant, legacy, log
+                        )
+                del x
+            report_artifacts(out, data, gates, folder, log)
+            if not conn.execute(
+                "UPDATE research.run SET finished_at=now(),result=%s WHERE id=%s "
+                "AND finished_at IS NULL RETURNING id",
+                (Jsonb(out), run_id),
+            ).fetchone():
+                raise ValueError(f"Run {run_id} was completed by another worker")
+            conn.commit()
+            return conn.execute(
+                "SELECT result FROM research.run WHERE id=%s", (run_id,)
+            ).fetchone()[0]
+
+
+def fit_variant(x, data, names, settings, folder, tmp, target, variant, legacy, log):
+    raw, calibrated = (np.full(len(x), np.nan) for _ in range(2))
+    dest = folder / f"{target}-{variant}.npz"
+    for month, tr, te, _ in score_rows_by_month(data, target, variant):
+        if not len(tr) or not len(te):
+            raise ValueError(f"No usable rows for {variant} {month} {target}")
+        path = folder / f"{target}-{variant}-{month}.joblib"
+        fold = {
+            "month": month,
+            "variant": variant,
+            "target": target,
+            "train_rows": hashlib.sha256(tr.tobytes()).hexdigest(),
+            "test_rows": hashlib.sha256(te.tobytes()).hexdigest(),
+        }
+        if path.exists():
+            saved = joblib.load(path)
+            if (
+                saved["names"] != names
+                or json.loads(json.dumps(saved["settings"])) != settings
+                or saved.get("fold", fold if legacy else None) != fold
+            ):
+                raise ValueError(f"Fold identity differs: {path.name}")
+            models = saved["models"]
+            if legacy and "fold" not in saved:
+                # These native sklearn checkpoints predate the explicit fold signature. Check
+                # both fitted sample counts as well as the original archive, when available.
+                expected_models = {"trees", "calibrated"} if target == "y" else {"trees"}
+                if models.keys() != expected_models or any(
+                    int(model._predictors[0][0].nodes["count"][0]) != len(tr)
+                    or model.n_features_in_ != len(columns)
+                    for model, columns, *_ in models.values()
+                ):
+                    raise ValueError(f"Legacy model does not match the expected fit: {path.name}")
+            raw[te] = predict(x, *models["trees"], te)
+            if target == "y":
+                model, columns, slope = models["calibrated"]
+                calibrated[te] = slope * predict(x, model, columns, te)
+            log(f"Replayed {path.name}")
+        else:
+            if dest.exists():
+                raise ValueError(f"Saved forecasts missing their fold: {path.name}")
+            log(f"Fitting {path.name} on {len(tr)} rows")
+            raw[te], values, models = score_fold(x, data, data[target], tr, te, target == "y", tmp)
+            if values is not None:
+                calibrated[te] = values
+            saved = {"names": names, "models": models, "settings": settings, "fold": fold}
+            atomic_save(path, lambda stream, saved=saved: joblib.dump(saved, stream))
+    values = {"end": data["end"], "product": data["product"], "raw": raw, "calibrated": calibrated}
+    if dest.exists():
+        with np.load(dest) as prior:
+            if any(not np.array_equal(prior[k], v, equal_nan=True) for k, v in values.items()):
+                raise ValueError(f"Replayed forecasts differ from {dest.name}")
+    else:
+        atomic_save(dest, lambda stream: np.savez(stream, **values))
 
 
 def dataset_counts(data, rows):

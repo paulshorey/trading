@@ -63,6 +63,8 @@ def main() -> None:
     p.add_argument("--end", type=date.fromisoformat, help="Last trade date, before the holdout")
     p.add_argument("--workers", type=int, help="Parallel processes (default: cores - 2, at most 8)")
     p.add_argument("--rebuild", action="store_true", help="Build the dataset again")
+    p.add_argument("--agreement", action="store_true", help="Compare price/RSI/CVD swing agreement")
+    p.add_argument("--event-history", type=Path, help="Point-in-time event history CSV")
     p.add_argument("--no-horizons", action="store_true", help="Skip the horizon map")
     p = sub.add_parser(
         "policy",
@@ -76,9 +78,18 @@ def main() -> None:
     p = sub.add_parser(
         "six-product", help="Run the frozen six-product walk-forward and decision-offset comparison"
     )
-    p.add_argument(
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--resume-run", type=int, help="Verify and continue an existing run")
+    mode.add_argument(
         "--report-run", type=int, help="Report complete comparisons from saved forecasts"
     )
+    p = sub.add_parser("decision-replay", help="Export decision-time swing examples to HTML")
+    p.add_argument("output", type=Path)
+    p.add_argument("--date", type=date.fromisoformat, help="Default: May 4–8, 2026")
+    p = sub.add_parser(
+        "event-history", help="Validate a dated release history and report its edition"
+    )
+    p.add_argument("csv", type=Path)
     p = sub.add_parser("serve", help="Local research API for the web UI")
     p.add_argument("--port", type=int, default=8001)
     args = parser.parse_args()
@@ -137,6 +148,19 @@ def main() -> None:
                     result = ingest.summarize(ingest.plan(args.products, **options))
                 else:
                     result = ingest.run(args.products, workers=args.workers, **options)
+        elif args.command == "decision-replay":
+            from . import decision_replay
+
+            result = decision_replay.render(args.date, args.output)
+        elif args.command == "event-history":
+            from strategy_core.event_history import EventHistory
+
+            history = EventHistory.read(args.csv.read_bytes())
+            result = {
+                "sha256": history.digest,
+                "revisions": len(history.records),
+                "features": [s.name for s in history.specs],
+            }
         elif args.command == "six-product":
             from . import six_product
 
@@ -144,12 +168,20 @@ def main() -> None:
                 print(line, file=sys.stderr, flush=True)
 
             result = (
-                six_product.run(log=log)
+                six_product.run(log=log, resume_run=args.resume_run)
                 if args.report_run is None
                 else six_product.report_saved(args.report_run, log=log)
             )
         elif args.command == "yardstick":
+            from strategy_core.decision_inputs import DecisionInputs
+            from strategy_core.event_history import EventHistory
+
             from . import periods, yardstick
+
+            history = (
+                EventHistory.read(args.event_history.read_bytes()) if args.event_history else None
+            )
+            inputs = DecisionInputs(args.agreement, history) if args.agreement or history else None
 
             result = yardstick.run(
                 args.products,
@@ -159,6 +191,7 @@ def main() -> None:
                 log=lambda line: print(line, file=sys.stderr, flush=True),
                 rebuild=args.rebuild,
                 horizons=not args.no_horizons,
+                decision_inputs=inputs,
             )
         elif args.command == "policy":
             from . import policy

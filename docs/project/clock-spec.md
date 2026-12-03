@@ -1,7 +1,9 @@
 # The clock and session inputs: spec
 
 The [dated venue clocks](#dated-venue-clocks) are the inputs used by training and
-replay. The original experiment specification below was frozen on November 27,
+replay. The [reference calendar](reference-calendar.md) adds opt-in inputs beside them:
+for 127 kinds of event since 2010, the time since the last occurrence and until the next
+([decision 45](roadmap.md#decisions)). The original experiment specification below was frozen on November 27,
 2026 before run 13. It records step 1 of the process and
 [decision 43](roadmap.md#decisions).
 

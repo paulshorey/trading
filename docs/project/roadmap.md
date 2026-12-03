@@ -272,6 +272,12 @@ parameter, one set of stages, the machine's baseline).
     archive through November 27, 2026, including September through November, for development
     on GC, SI, NQ, RTY, CL and NG. Final evaluation uses newly collected dates after the
     model, policy and evaluation criteria are frozen. See the [experiment](six-product-experiment.md).
+45. **Event times as elapsed time and countdown** (Paul, December 2). For each kind of event
+    in the [reference calendar](reference-calendar.md), every decision second can read the
+    time since its last occurrence and the time until its next one, and the same for the
+    session's open and close. The calendar also checks when a session starts and ends.
+    Nothing tracks when a schedule became public; an unscheduled event is never counted
+    down to.
 
 **Open, to be tested and not decided:** moving the stop to the entry price once price has
 moved a set number of ATRs in favour ([named in the spec](yardstick-spec.md#named-now-run-later)).

@@ -1,6 +1,6 @@
 # Status
 
-Updated December 1, 2026. Read [AGENTS.md](../../AGENTS.md) first: the goal, the six-step
+Updated December 2, 2026. Read [AGENTS.md](../../AGENTS.md) first: the goal, the six-step
 process, and the rules. This page says where the work stands, what is next, and how to work
 here. Rewrite it at the end of each session; it is not a history.
 
@@ -14,6 +14,7 @@ here. Rewrite it at the end of each session; it is not a history.
 | Swings and structure | [pivot-structure-design.md](pivot-structure-design.md), [series-structure-spec.md](series-structure-spec.md) |
 | The engine, timing, simulated orders | [engine.md](engine.md) |
 | The decision model | [yardstick-spec.md](yardstick-spec.md) |
+| Sessions, event times and their model inputs | [reference-calendar.md](reference-calendar.md) |
 
 ## Where the work stands
 
@@ -54,6 +55,13 @@ chart audit, the opt-in swing-agreement comparison, and the format for historica
 revisions. Run 18 exercised all 24 agreement inputs on six GC sessions, with two scored
 dates. The event history is being collected separately. The full development comparison
 and after-cost test remain open.
+
+The [reference calendar](reference-calendar.md) of `trading1s` is copied here (steps 1 and
+6): sessions, 127 kinds of event since 2010 and contract dates, stored as an edition in
+`market.calendar_*`. `--calendar` gives every decision the time since and until each kind
+of event. Its [comparison](reference-calendar.md#the-test-frozen-before-its-run) is frozen
+and not run: start it when run 16 has finished. Every archive session agrees with the
+reference; June 18, 2027 does not and must be settled before that date is ingested.
 
 ## Open questions for Paul
 
@@ -123,6 +131,7 @@ uv run research ingest plan GC SI        # what would be stored; then: run GC SI
 uv run research backtest apps/backtest-runner/examples/gc.json
 uv run research verify apps/backtest-runner/examples/gc-day.json
 uv run research yardstick GC SI          # dataset, walk-forward fit, report (about an hour)
+uv run research calendar check           # the reference calendar; also: sessions, events, compare, load
 pnpm lint && pnpm test:fast && pnpm build   # pnpm test runs the slow tests too
 ```
 

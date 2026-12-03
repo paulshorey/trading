@@ -5,6 +5,7 @@ from functools import cached_property
 
 import numpy as np
 
+from . import calendar_inputs
 from .event_history import EventHistory
 from .features import FeatureSpec, Unit
 from .timeframes import FAST, MIDDLE, SLOW
@@ -66,6 +67,7 @@ def agreement_values(features):
 class DecisionInputs:
     agreement: bool = False
     history: EventHistory | None = None
+    calendar: bool = False  # the reference calendar's session and event clocks
 
     @cached_property
     def specs(self):
@@ -79,17 +81,32 @@ class DecisionInputs:
             )
         if self.history:
             specs.extend(self.history.specs)
+        if self.calendar:
+            specs.extend(calendar_inputs.specs())
         return specs
 
     def identity(self):
-        return {
+        found = {
             "version": 1,
             "agreement": self.agreement,
             "event_history_sha256": self.history.digest if self.history else None,
         }
+        if self.calendar:  # absent otherwise, so earlier models keep their identity
+            found["calendar"] = {
+                "version": calendar_inputs.VERSION,
+                "edition": calendar_inputs.edition(),
+            }
+        return found
+
+    def check(self, root, ends):
+        """Refuse rows the inputs cannot describe, before any value is computed."""
+        if self.calendar:
+            calendar_inputs.clock(root).require_open(ends)
 
     def values(self, root, decision_ns, features):
         out = agreement_values(features) if self.agreement else {}
         if self.history:
             out.update(self.history.values(root, decision_ns))
+        if self.calendar:
+            out.update(calendar_inputs.clock(root).values(decision_ns))
         return out

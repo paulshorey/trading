@@ -90,6 +90,16 @@ paths both read. Supplying both yardstick switches gives a separate paired compa
 family conditional on the other. The standard venue clocks remain available on their existing
 edition. The historical release collection is supplied separately.
 
+## Reference calendar clocks
+
+`--calendar` adds the time since and until each kind of event and the session's open and
+close: 258 columns from the [reference calendar](reference-calendar.md), with their own
+frozen comparison. It combines with the two switches above in the same way.
+
+```sh
+uv run research yardstick GC SI NQ RTY CL NG --calendar --no-horizons
+```
+
 ## Restart a six-product fit
 
 ```sh

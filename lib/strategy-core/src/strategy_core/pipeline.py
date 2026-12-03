@@ -291,6 +291,10 @@ class StageFeatures:
         )
 
     def update(self, chunk: MarketChunk) -> FeatureFrame:
+        root = root_of(chunk.contract)
+        if self.decision_inputs.specs:  # before any stage takes the chunk into its state
+            scheduled = self.pipeline.context.calendar.slot_ends(chunk.start, chunk.end, NS)
+            self.decision_inputs.check(root, scheduled)
         rows = self.pipeline.process(chunk)
         ends = rows.tables[self.FAST].values["end_ns"]
         features: dict[str, np.ndarray] = {}
@@ -306,15 +310,11 @@ class StageFeatures:
             found = self.as_of(timeframe, group, rows, ends)
             context[f"atr:{timeframe}"] = found.pop(self.ATR)
             features |= found
-        features.update(
-            venue_clock.feature_values(
-                root_of(chunk.contract), self.pipeline.context.calendar, ends
-            )
-        )
+        features.update(venue_clock.feature_values(root, self.pipeline.context.calendar, ends))
         if self.decision_inputs.specs:
             features.update(
                 self.decision_inputs.values(
-                    root_of(chunk.contract), ends + self.pipeline.context.close_delay, features
+                    root, ends + self.pipeline.context.close_delay, features
                 )
             )
         candles = FAST_TF.frame(rows.products)["candles"]

@@ -15,6 +15,7 @@ here. Rewrite it at the end of each session; it is not a history.
 | The engine, timing, simulated orders | [engine.md](engine.md) |
 | The decision model | [yardstick-spec.md](yardstick-spec.md) |
 | Sessions, event times and their model inputs | [reference-calendar.md](reference-calendar.md) |
+| The proposal to join this project with `trading1s` (not approved) | [merge-plan.md](merge-plan.md) |
 
 ## Where the work stands
 

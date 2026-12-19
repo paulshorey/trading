@@ -100,12 +100,13 @@ run IDs):
    catalog verification checks only discovered, selected files, confirm the complete
    job-folder inventory against the source archive separately, including overlapping jobs
    and the RB/NG extracts. Restore any missing or damaged job folders and rerun
-   verification before continuing:
+   verification before continuing, then migrate the schema, register files, and load the
+   reference calendar (`market.calendar_*` from `lib/strategy-core` CSVs):
 
    ```sh
    uv run research db migrate
    uv run research db register
-   uv run research calendar load    # fills market.calendar_* from lib/strategy-core CSVs
+   uv run research calendar load
    ```
 
    Optionally materialize dated venue clocks (`market.clock_rule` and
@@ -125,22 +126,27 @@ run IDs):
    mkdir -p "$HOME/tmp_trading"
    trading_ingest_output=$(mktemp -d "$HOME/tmp_trading/ingest.XXXXXX") &&
      caffeinate -i uv run research ingest run GC SI 2> "$trading_ingest_output/ingest.log"
-   # Or all 10 configured products with DBN archives:
-   # caffeinate -i uv run research ingest run CL ES GC NG NQ PL RB RTY SI YM 2> "$trading_ingest_output/ingest.log"
    ```
 
-   Inspect the printed ingest JSON even when the command exits `0`: require `"status":
-   "done"`, or a no-op retry with `"run_id": null` and empty `"results"`. If `status` is
-   `partial` or `failed`, or if an ingest is interrupted, inspect
-   `"$trading_ingest_output/ingest.log"`, resolve the cause, and rerun the same
-   `ingest run` command (see
+   To ingest all 10 configured products with DBN archives instead, replace `GC SI` with
+   `CL ES GC NG NQ PL RB RTY SI YM`. Inspect the printed ingest JSON even when the command
+   exits `0`: require `"status": "done"`, or a no-op retry with `"run_id": null` and empty
+   `"results"`. If `status` is `partial` or `failed`, or if an ingest is interrupted,
+   inspect `"$trading_ingest_output/ingest.log"`, resolve the cause, and repeat the entire
+   ingest block above (including `mktemp -d` so earlier logs are preserved; see
    [ingestion troubleshooting](docs/project/ingestion.md#troubleshooting)). Then verify
    with the exact same product list and check continuous-series coverage:
 
    ```sh
-   uv run research ingest plan GC SI   # pass the same product list; every contract `current`, `todo_sessions` == 0
-   uv run research ingest status       # confirm continuous-series coverage
+   uv run research ingest plan GC SI
+   uv run research ingest status
    ```
+
+   Pass the same product list to `research ingest plan` as to `research ingest run`.
+   Confirm every expected contract reports `current` and `todo_sessions` is `0`, and
+   investigate any `unresolved_sessions` against archive coverage. In `research ingest
+   status`, confirm `continuous` contains each requested product with `stored_sessions`
+   equal to `front_sessions`, `missing` empty, and `front_sessions` matching the plan.
 
 5. **Generate fresh optional derived folders and `research.run` entries as needed**:
 

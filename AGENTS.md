@@ -247,14 +247,11 @@ through `research ingest`. Report what you ran.
 ### Fresh machine and regenerating derived artifacts
 
 On a fresh machine, preserve the cloned repository and complete `data/databento/` archive
-(with job folders unchanged). Follow the ordered bootstrap in
-[README.md](README.md#fresh-machine-regenerating-derived-data) (and optional bulk-load
-Postgres tuning in [lib/db-research/README.md](lib/db-research/README.md#local-setup)) to
-regenerate dependencies, the `trading` PostgreSQL database, and optional research outputs.
-Generate fresh runs on an empty database rather than copying old `data/models/` folders
-alone, because `data/models/` subdirectories depend on `research.run.id`. Files under
-`~/tmp_trading/` are disposable local logs and evidence unless retained explicitly for
-comparison.
+with job folders unchanged. Follow the
+[fresh-machine bootstrap](README.md#fresh-machine-regenerating-derived-data) to rebuild
+dependencies, PostgreSQL, and derived artifacts. Generate fresh research runs on an empty
+database rather than copying old `data/models/` folders alone. Preserve `~/tmp_trading/`
+evidence only when needed for comparison.
 
 # Research and report
 

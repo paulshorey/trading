@@ -28,7 +28,7 @@ built, what the results so far show, and the build order.
 | `apps/research-web`    | Run setup, results, and the second-by-second trade inspector                |
 | `lib/research-charts`  | Reusable chart components                                                   |
 | `lib/db-research`      | PostgreSQL migrations and storage design (local database `trading`)         |
-| `data/`                | Databento job folders and saved runs (all gitignored)                       |
+| `data/`                | Permanent Databento archive (`data/databento/`); derived runs, datasets, and models (all gitignored) |
 
 `archive/` is reference-only, excluded from active builds and deployments.
 
@@ -55,6 +55,71 @@ pnpm lint && pnpm test && pnpm build
 Databento MBP-1 files live in the gitignored `data/databento/mbp-1/` directory.
 The [archive inventory](docs/project/ingestion.md#the-data-on-this-machine) lists the
 products, date coverage, and verification.
+
+## Fresh machine: regenerating derived data
+
+Only the git repository and `data/databento/` need to be copied to a new machine. Every
+other local directory (`.venv/`, `node_modules/`, `data/runs/`, `data/research/`,
+`data/models/`) and the entire `trading` PostgreSQL database (including `research.run`)
+are derived and can be regenerated from scratch in this order:
+
+1. **Install dependencies** (recreates `.venv/` and `node_modules/`):
+
+   ```sh
+   pnpm deps:install
+   ```
+
+2. **Create and tune the `trading` PostgreSQL 18 database** (see
+   [lib/db-research/README.md](lib/db-research/README.md#local-setup) for the bulk-load
+   `ALTER SYSTEM` settings):
+
+   ```sh
+   brew services start postgresql@18
+   psql -d postgres -c "CREATE ROLE trading LOGIN CREATEDB"
+   psql -d postgres -c "CREATE DATABASE trading OWNER trading"
+   ```
+
+3. **Verify the DBN archive, migrate the schema, register files, and load calendars**:
+
+   ```sh
+   uv run research catalog --verify
+   uv run research db migrate
+   uv run research db register
+   uv run research calendar load    # fills market.calendar_* from lib/strategy-core CSVs
+   ```
+
+   Optionally materialize dated venue clocks (`market.clock_rule` and
+   `market.clock_occurrence`):
+
+   ```sh
+   uv run research clocks CL ES GC NG NQ PL RTY SI YM --start 2025-11-01 --end 2026-12-31
+   ```
+
+4. **Rebuild stored market tables** (bars, candles, stats, volatility, swings, rolls):
+
+   ```sh
+   uv run research ingest run GC SI
+   # Or all 10 configured products with DBN archives:
+   # uv run research ingest run CL ES GC NG NQ PL RB RTY SI YM
+   uv run research ingest plan GC SI   # confirm every contract reports `current`
+   ```
+
+   Ingesting all 10 products takes hours; run it under `caffeinate -i` with logs in
+   `~/tmp_trading/`. It is safe to interrupt and resume.
+
+5. **Regenerate optional derived folders and `research.run` as needed**:
+
+   | Artifact / table | Command |
+   | --- | --- |
+   | `data/research/yardstick/`, `data/models/yardstick/run-<id>/`, and `research.run` | `uv run research yardstick GC SI` |
+   | Policy replay recorded in `research.run` | `uv run research policy <MODEL_RUN_ID> GC SI` |
+   | `data/research/yardstick/ten-second/`, `data/models/six-product/run-<id>/`, and `research.run` | `uv run research six-product` *(requires `GC SI NQ RTY CL NG` ingested)* |
+   | `data/runs/*.json` (for the web UI) | `uv run research backtest apps/backtest-runner/examples/gc-day.json` |
+   | `data/research/decision-replay/` HTML | `uv run research decision-replay data/research/decision-replay/out.html` |
+
+   `data/models/` subdirectories are keyed by `research.run.id`; on a fresh database without
+   prior `research.run` rows, generate fresh runs rather than copying old `data/models/`
+   folders alone.
 
 ## Documentation
 

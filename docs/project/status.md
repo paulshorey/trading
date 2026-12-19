@@ -152,11 +152,16 @@ Ingestion, its failures, and adding files: [ingestion.md](ingestion.md).
 
 ## Setting up another machine
 
-Nothing in the database is copied: every row is rebuilt from the files.
+Nothing in the database or derived `data/` folders needs to be copied: every row and
+artifact can be rebuilt from the git repository and `data/databento/`. See
+[README.md](../../README.md#fresh-machine-regenerating-derived-data) for the full
+regeneration sequence (including `research calendar load`, optional `research clocks`,
+ingesting products, and regenerating `data/research/`, `data/models/`, `data/runs/`, and
+`research.run`).
 
-1. **Copy** the repository folders under `~/git`, `data/databento/` (keep each job folder
-   unchanged), the shared agent configuration, and the baseline at
-   `~/tmp_trading/fingerprint-series.txt`.
+1. **Copy** the repository (or clone from GitHub), `data/databento/` (keep each job folder
+   unchanged), and the shared agent configuration. Optionally generate and copy a fresh
+   baseline fingerprint from the old database with `scripts/db-fingerprint.sh`.
 2. **Install** PostgreSQL 18, uv, and pnpm; `pnpm deps:install`; apply the bulk-load server
    settings ([storage](../../lib/db-research/README.md#local-setup)).
 3. **Build:**
@@ -167,13 +172,19 @@ Nothing in the database is copied: every row is rebuilt from the files.
    uv run research catalog --verify
    uv run research db migrate
    uv run research db register
+   uv run research calendar load
    mkdir -p "$HOME/tmp_trading"
    trading_ingest_output=$(mktemp -d "$HOME/tmp_trading/ingest.XXXXXX") &&
      caffeinate -i uv run research ingest run GC SI 2> "$trading_ingest_output/ingest.log"
    uv run research ingest plan GC SI     # every contract `current`
    ```
 
-4. **Compare with the baseline** in the same shell as the ingest command.
+   To ingest all 10 configured products with DBN archives, pass
+   `CL ES GC NG NQ PL RB RTY SI YM` to `research ingest run`. Regenerate `data/research/`,
+   `data/models/`, `data/runs/`, and `research.run` with `research yardstick`, `policy`,
+   `six-product`, `backtest`, and `decision-replay` as needed.
+
+4. **Compare with a baseline (if captured)** in the same shell as the ingest command:
 
    ```sh
    scripts/db-fingerprint.sh > "${trading_ingest_output:?Run step 3 in this shell}/fingerprint.txt" &&

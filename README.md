@@ -58,10 +58,12 @@ products, date coverage, and verification.
 
 ## Fresh machine: regenerating derived data
 
-Only the git repository and `data/databento/` need to be copied to a new machine. Every
-other local directory (`.venv/`, `node_modules/`, `data/runs/`, `data/research/`,
-`data/models/`) and the entire `trading` PostgreSQL database (including `research.run`)
-are derived and can be regenerated from scratch in this order:
+Only the git repository and `data/databento/` (with each job folder unchanged) need to be
+copied to a new machine. Local tool directories (`.venv/`, `node_modules/`), stored market
+rows and calendars in the `trading` PostgreSQL database, and derived outputs (`data/runs/`,
+`data/research/`, `data/models/`, `research.run`) are regenerated from scratch in this
+order (research commands create fresh runs and artifacts rather than restoring historical
+run IDs):
 
 1. **Install dependencies** (recreates `.venv/` and `node_modules/`):
 
@@ -69,11 +71,14 @@ are derived and can be regenerated from scratch in this order:
    pnpm deps:install
    ```
 
-2. **Create and tune the `trading` PostgreSQL 18 database** (see
-   [lib/db-research/README.md](lib/db-research/README.md#local-setup) for the bulk-load
-   `ALTER SYSTEM` settings):
+2. **Install and start PostgreSQL 18, and create the `trading` role and database**
+   (assumes Homebrew is installed; optional bulk-load `ALTER SYSTEM` tuning in
+   [lib/db-research/README.md](lib/db-research/README.md#local-setup) speeds up multi-hour
+   ingests without affecting correctness):
 
    ```sh
+   brew install postgresql@18
+   export PATH="$(brew --prefix postgresql@18)/bin:$PATH"
    brew services start postgresql@18
    psql -d postgres -c "CREATE ROLE trading LOGIN CREATEDB"
    psql -d postgres -c "CREATE DATABASE trading OWNER trading"
@@ -83,6 +88,16 @@ are derived and can be regenerated from scratch in this order:
 
    ```sh
    uv run research catalog --verify
+   ```
+
+   `catalog --verify` prints a JSON report and exits `0` even when files fail checks.
+   Before registering files, confirm `failures` is empty, `missing_from_disk` is `0`, and
+   product coverage matches the
+   [archive inventory](docs/project/ingestion.md#the-data-on-this-machine) (run
+   `uv run research catalog` to check per-product date coverage). Restore any missing or
+   damaged job folders and rerun verification before continuing:
+
+   ```sh
    uv run research db migrate
    uv run research db register
    uv run research calendar load    # fills market.calendar_* from lib/strategy-core CSVs
@@ -98,28 +113,33 @@ are derived and can be regenerated from scratch in this order:
 4. **Rebuild stored market tables** (bars, candles, stats, volatility, swings, rolls):
 
    ```sh
-   uv run research ingest run GC SI
+   mkdir -p "$HOME/tmp_trading"
+   trading_ingest_output=$(mktemp -d "$HOME/tmp_trading/ingest.XXXXXX") &&
+     caffeinate -i uv run research ingest run GC SI 2> "$trading_ingest_output/ingest.log"
    # Or all 10 configured products with DBN archives:
-   # uv run research ingest run CL ES GC NG NQ PL RB RTY SI YM
-   uv run research ingest plan GC SI   # confirm every contract reports `current`
+   # caffeinate -i uv run research ingest run CL ES GC NG NQ PL RB RTY SI YM 2> "$trading_ingest_output/ingest.log"
+   uv run research ingest plan GC SI
    ```
 
-   Ingesting all 10 products takes hours; run it under `caffeinate -i` with logs in
-   `~/tmp_trading/`. It is safe to interrupt and resume.
+   Pass the exact same product list to `research ingest plan` as to `research ingest run`,
+   and confirm every expected contract reports `current` with `todo_sessions` equal to `0`.
+   Ingesting all 10 products takes hours and is safe to interrupt; after an interruption,
+   rerun the same `ingest run` command and check `ingest plan` again.
 
-5. **Regenerate optional derived folders and `research.run` as needed**:
+5. **Generate fresh optional derived folders and `research.run` entries as needed**:
 
    | Artifact / table | Command |
    | --- | --- |
    | `data/research/yardstick/`, `data/models/yardstick/run-<id>/`, and `research.run` | `uv run research yardstick GC SI` |
-   | Policy replay recorded in `research.run` | `uv run research policy <MODEL_RUN_ID> GC SI` |
+   | Policy replay recorded in `research.run` | `uv run research policy <MODEL_RUN_ID> GC SI` *(replace `<MODEL_RUN_ID>` with the integer `run_id` printed by a completed `research yardstick` run)* |
    | `data/research/yardstick/ten-second/`, `data/models/six-product/run-<id>/`, and `research.run` | `uv run research six-product` *(requires `GC SI NQ RTY CL NG` ingested)* |
    | `data/runs/*.json` (for the web UI) | `uv run research backtest apps/backtest-runner/examples/gc-day.json` |
-   | `data/research/decision-replay/` HTML | `uv run research decision-replay data/research/decision-replay/out.html` |
+   | `data/research/decision-replay/` HTML | `mkdir -p data/research/decision-replay && uv run research decision-replay data/research/decision-replay/out.html` *(requires `GC SI NQ RTY CL NG` ingested)* |
 
-   `data/models/` subdirectories are keyed by `research.run.id`; on a fresh database without
-   prior `research.run` rows, generate fresh runs rather than copying old `data/models/`
-   folders alone.
+   These commands create fresh research runs and model artifacts rather than restoring
+   prior historical run IDs or experiment records. Because `data/models/` subdirectories
+   are keyed by `research.run.id`, generate fresh runs on an empty database rather than
+   copying old `data/models/` folders without their `research.run` rows.
 
 ## Documentation
 

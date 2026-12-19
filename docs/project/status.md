@@ -152,45 +152,27 @@ Ingestion, its failures, and adding files: [ingestion.md](ingestion.md).
 
 ## Setting up another machine
 
-Nothing in the database or derived `data/` folders needs to be copied: every row and
-artifact can be rebuilt from the git repository and `data/databento/`. See
-[README.md](../../README.md#fresh-machine-regenerating-derived-data) for the full
-regeneration sequence (including `research calendar load`, optional `research clocks`,
-ingesting products, and regenerating `data/research/`, `data/models/`, `data/runs/`, and
-`research.run`).
+A fresh machine needs only the cloned repository and the complete `data/databento/`
+archive (with each job folder unchanged). Nothing in the `trading` database or derived
+`data/` folders needs to be copied: follow the ordered
+[fresh-machine bootstrap](../../README.md#fresh-machine-regenerating-derived-data) to
+rebuild dependencies, PostgreSQL, stored market rows, calendars, and fresh optional
+research outputs. Copying shared agent configuration is optional for Paul's environment
+and is not required for the rebuild.
 
-1. **Copy** the repository (or clone from GitHub), `data/databento/` (keep each job folder
-   unchanged), and the shared agent configuration. Optionally generate and copy a fresh
-   baseline fingerprint from the old database with `scripts/db-fingerprint.sh`.
-2. **Install** PostgreSQL 18, uv, and pnpm; `pnpm deps:install`; apply the bulk-load server
-   settings ([storage](../../lib/db-research/README.md#local-setup)).
-3. **Build:**
+- **Optional fingerprint comparison:** To verify a rebuild matches an earlier database on
+  the same code revision and product set, capture a baseline on the old machine first
+  (`scripts/db-fingerprint.sh > "$HOME/tmp_trading/fingerprint-series.txt"`), copy that
+  file to the new machine at the same path, and after rebuilding those same products run:
 
-   ```sh
-   psql -d postgres -c "CREATE ROLE trading LOGIN CREATEDB"
-   psql -d postgres -c "CREATE DATABASE trading OWNER trading"
-   uv run research catalog --verify
-   uv run research db migrate
-   uv run research db register
-   uv run research calendar load
-   mkdir -p "$HOME/tmp_trading"
-   trading_ingest_output=$(mktemp -d "$HOME/tmp_trading/ingest.XXXXXX") &&
-     caffeinate -i uv run research ingest run GC SI 2> "$trading_ingest_output/ingest.log"
-   uv run research ingest plan GC SI     # every contract `current`
-   ```
+  ```sh
+  mkdir -p "$HOME/tmp_trading"
+  fingerprint_out=$(mktemp "$HOME/tmp_trading/fingerprint.XXXXXX.txt") &&
+    scripts/db-fingerprint.sh > "$fingerprint_out" &&
+    diff "$HOME/tmp_trading/fingerprint-series.txt" "$fingerprint_out"
+  ```
 
-   To ingest all 10 configured products with DBN archives, pass
-   `CL ES GC NG NQ PL RB RTY SI YM` to `research ingest run`. Regenerate `data/research/`,
-   `data/models/`, `data/runs/`, and `research.run` with `research yardstick`, `policy`,
-   `six-product`, `backtest`, and `decision-replay` as needed.
-
-4. **Compare with a baseline (if captured)** in the same shell as the ingest command:
-
-   ```sh
-   scripts/db-fingerprint.sh > "${trading_ingest_output:?Run step 3 in this shell}/fingerprint.txt" &&
-     diff "$HOME/tmp_trading/fingerprint-series.txt" "$trading_ingest_output/fingerprint.txt"
-   ```
-
-   Row counts and integer columns must match. If a float column differs, find out by how
-   much before going on.
-5. **Check:** `pnpm lint && pnpm test && pnpm build` and `research verify`.
+  Row counts and integer columns must match. Investigate any difference (including float
+  columns) before continuing.
+- **Post-rebuild verification:** `pnpm lint && pnpm test && pnpm build` and
+  `uv run research verify apps/backtest-runner/examples/gc-day.json`.

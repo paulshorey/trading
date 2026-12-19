@@ -246,19 +246,17 @@ through `research ingest`. Report what you ran.
 
 ### Fresh machine and regenerating derived artifacts
 
-Only the git repository and `data/databento/` are permanent inputs. Everything else — the
-`trading` PostgreSQL database (including `research.run`), `.venv/`, `node_modules/`,
-`data/runs/`, `data/research/`, `data/models/`, and `~/tmp_trading/` — is derived and can
-be regenerated from scratch. On a fresh checkout with `data/databento/` in place, follow
-the ordered bootstrap steps in
-[README.md](README.md#fresh-machine-regenerating-derived-data) (and bulk-load Postgres
-tuning in [lib/db-research/README.md](lib/db-research/README.md#local-setup)):
-`pnpm deps:install` → create/tune `trading` DB → `catalog --verify`, `db migrate`,
-`db register`, `calendar load` (and `clocks` if needed) → `ingest run <PRODUCTS>` →
-`yardstick` / `policy` / `six-product` / `backtest` / `decision-replay` as needed to
-repopulate `data/research/`, `data/models/`, `data/runs/`, and `research.run`. Because
-`data/models/` folders are keyed by `research.run.id`, regenerate runs fresh on an empty
-database rather than copying old `data/models/` without `research.run`.
+Only the git repository and `data/databento/` (with job folders unchanged) are permanent
+inputs. Local tool directories (`.venv/`, `node_modules/`), stored market rows and
+calendars in the `trading` PostgreSQL database, and derived outputs (`data/runs/`,
+`data/research/`, `data/models/`, `research.run`) are regenerated from scratch;
+`~/tmp_trading/` holds disposable local logs and evidence. On a fresh checkout with
+`data/databento/` in place, follow the ordered bootstrap in
+[README.md](README.md#fresh-machine-regenerating-derived-data) (and optional bulk-load
+Postgres tuning in [lib/db-research/README.md](lib/db-research/README.md#local-setup)).
+Research commands create fresh runs and model artifacts rather than restoring prior run
+IDs; because `data/models/` folders are keyed by `research.run.id`, generate fresh runs on
+an empty database rather than copying old `data/models/` folders without `research.run`.
 
 # Research and report
 

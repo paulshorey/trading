@@ -152,34 +152,30 @@ Ingestion, its failures, and adding files: [ingestion.md](ingestion.md).
 
 ## Setting up another machine
 
-Nothing in the database is copied: every row is rebuilt from the files.
+A fresh machine needs only the cloned repository and the complete `data/databento/`
+archive (with each job folder unchanged). Nothing in the `trading` database or derived
+`data/` folders needs to be copied: follow the ordered
+[fresh-machine bootstrap](../../README.md#fresh-machine-regenerating-derived-data) to
+rebuild dependencies, PostgreSQL, stored market rows, calendars, and fresh optional
+research outputs. Copying shared agent configuration is optional for Paul's environment
+and is not required for the rebuild.
 
-1. **Copy** the repository folders under `~/git`, `data/databento/` (keep each job folder
-   unchanged), the shared agent configuration, and the baseline at
-   `~/tmp_trading/fingerprint-series.txt`.
-2. **Install** PostgreSQL 18, uv, and pnpm; `pnpm deps:install`; apply the bulk-load server
-   settings ([storage](../../lib/db-research/README.md#local-setup)).
-3. **Build:**
+- **Optional stored market-row fingerprint comparison:** `scripts/db-fingerprint.sh`
+  hashes partitioned `market` tables and `pivot_event` (excluding calendars, file
+  registrations, rolls, and `research.run`). To verify rebuilt market rows match an
+  earlier database on the same code revision and product set, capture a baseline on the
+  old machine first (`scripts/db-fingerprint.sh > "$HOME/tmp_trading/fingerprint-series.txt"`),
+  copy that file to the new machine at the same path, and after rebuilding those same
+  products run:
 
-   ```sh
-   psql -d postgres -c "CREATE ROLE trading LOGIN CREATEDB"
-   psql -d postgres -c "CREATE DATABASE trading OWNER trading"
-   uv run research catalog --verify
-   uv run research db migrate
-   uv run research db register
-   mkdir -p "$HOME/tmp_trading"
-   trading_ingest_output=$(mktemp -d "$HOME/tmp_trading/ingest.XXXXXX") &&
-     caffeinate -i uv run research ingest run GC SI 2> "$trading_ingest_output/ingest.log"
-   uv run research ingest plan GC SI     # every contract `current`
-   ```
+  ```sh
+  mkdir -p "$HOME/tmp_trading"
+  fingerprint_out=$(mktemp "$HOME/tmp_trading/fingerprint.XXXXXX") &&
+    scripts/db-fingerprint.sh > "$fingerprint_out" &&
+    diff "$HOME/tmp_trading/fingerprint-series.txt" "$fingerprint_out"
+  ```
 
-4. **Compare with the baseline** in the same shell as the ingest command.
-
-   ```sh
-   scripts/db-fingerprint.sh > "${trading_ingest_output:?Run step 3 in this shell}/fingerprint.txt" &&
-     diff "$HOME/tmp_trading/fingerprint-series.txt" "$trading_ingest_output/fingerprint.txt"
-   ```
-
-   Row counts and integer columns must match. If a float column differs, find out by how
-   much before going on.
-5. **Check:** `pnpm lint && pnpm test && pnpm build` and `research verify`.
+  Row counts and integer columns must match. Investigate any difference (including float
+  columns) before continuing.
+- **Post-rebuild verification:** `pnpm lint && pnpm test && pnpm build` and
+  `uv run research verify apps/backtest-runner/examples/gc-day.json`.

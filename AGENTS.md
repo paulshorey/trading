@@ -244,6 +244,15 @@ it is final. Branches without an applied migration's file cannot run `research d
 agents to rebase. Ask before dropping or truncating tables, or deleting rows other than
 through `research ingest`. Report what you ran.
 
+### Fresh machine and regenerating derived artifacts
+
+On a fresh machine, preserve the cloned repository and complete `data/databento/` archive
+with job folders unchanged. Follow the
+[fresh-machine bootstrap](README.md#fresh-machine-regenerating-derived-data) to rebuild
+dependencies, PostgreSQL, and derived artifacts. Generate fresh research runs on an empty
+database rather than copying old `data/models/` folders alone. Preserve `~/tmp_trading/`
+evidence only when needed for comparison.
+
 # Research and report
 
 If something goes wrong, stop the affected operation and report the relevant findings,

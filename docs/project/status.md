@@ -160,14 +160,17 @@ rebuild dependencies, PostgreSQL, stored market rows, calendars, and fresh optio
 research outputs. Copying shared agent configuration is optional for Paul's environment
 and is not required for the rebuild.
 
-- **Optional fingerprint comparison:** To verify a rebuild matches an earlier database on
-  the same code revision and product set, capture a baseline on the old machine first
-  (`scripts/db-fingerprint.sh > "$HOME/tmp_trading/fingerprint-series.txt"`), copy that
-  file to the new machine at the same path, and after rebuilding those same products run:
+- **Optional stored market-row fingerprint comparison:** `scripts/db-fingerprint.sh`
+  hashes partitioned `market` tables and `pivot_event` (excluding calendars, file
+  registrations, rolls, and `research.run`). To verify rebuilt market rows match an
+  earlier database on the same code revision and product set, capture a baseline on the
+  old machine first (`scripts/db-fingerprint.sh > "$HOME/tmp_trading/fingerprint-series.txt"`),
+  copy that file to the new machine at the same path, and after rebuilding those same
+  products run:
 
   ```sh
   mkdir -p "$HOME/tmp_trading"
-  fingerprint_out=$(mktemp "$HOME/tmp_trading/fingerprint.XXXXXX.txt") &&
+  fingerprint_out=$(mktemp "$HOME/tmp_trading/fingerprint.XXXXXX") &&
     scripts/db-fingerprint.sh > "$fingerprint_out" &&
     diff "$HOME/tmp_trading/fingerprint-series.txt" "$fingerprint_out"
   ```

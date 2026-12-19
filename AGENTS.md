@@ -246,17 +246,15 @@ through `research ingest`. Report what you ran.
 
 ### Fresh machine and regenerating derived artifacts
 
-Only the git repository and `data/databento/` (with job folders unchanged) are permanent
-inputs. Local tool directories (`.venv/`, `node_modules/`), stored market rows and
-calendars in the `trading` PostgreSQL database, and derived outputs (`data/runs/`,
-`data/research/`, `data/models/`, `research.run`) are regenerated from scratch;
-`~/tmp_trading/` holds disposable local logs and evidence. On a fresh checkout with
-`data/databento/` in place, follow the ordered bootstrap in
+On a fresh machine, preserve the cloned repository and complete `data/databento/` archive
+(with job folders unchanged). Follow the ordered bootstrap in
 [README.md](README.md#fresh-machine-regenerating-derived-data) (and optional bulk-load
-Postgres tuning in [lib/db-research/README.md](lib/db-research/README.md#local-setup)).
-Research commands create fresh runs and model artifacts rather than restoring prior run
-IDs; because `data/models/` folders are keyed by `research.run.id`, generate fresh runs on
-an empty database rather than copying old `data/models/` folders without `research.run`.
+Postgres tuning in [lib/db-research/README.md](lib/db-research/README.md#local-setup)) to
+regenerate dependencies, the `trading` PostgreSQL database, and optional research outputs.
+Generate fresh runs on an empty database rather than copying old `data/models/` folders
+alone, because `data/models/` subdirectories depend on `research.run.id`. Files under
+`~/tmp_trading/` are disposable local logs and evidence unless retained explicitly for
+comparison.
 
 # Research and report
 

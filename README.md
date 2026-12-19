@@ -58,9 +58,11 @@ products, date coverage, and verification.
 
 ## Fresh machine: regenerating derived data
 
-Only the git repository and `data/databento/` (with each job folder unchanged) need to be
-copied to a new machine. Local tool directories (`.venv/`, `node_modules/`), stored market
-rows and calendars in the `trading` PostgreSQL database, and derived outputs (`data/runs/`,
+Install Homebrew and the Node, pnpm, and uv versions listed under
+[Run locally](#run-locally), and run all commands from the repository root. Only the git
+repository and `data/databento/` (with each job folder unchanged) need to be copied to a
+new machine. Local tool directories (`.venv/`, `node_modules/`), stored market rows and
+calendars in the `trading` PostgreSQL database, and derived outputs (`data/runs/`,
 `data/research/`, `data/models/`, `research.run`) are regenerated from scratch in this
 order (research commands create fresh runs and artifacts rather than restoring historical
 run IDs):
@@ -72,7 +74,7 @@ run IDs):
    ```
 
 2. **Install and start PostgreSQL 18, and create the `trading` role and database**
-   (assumes Homebrew is installed; optional bulk-load `ALTER SYSTEM` tuning in
+   (optional bulk-load `ALTER SYSTEM` tuning in
    [lib/db-research/README.md](lib/db-research/README.md#local-setup) speeds up multi-hour
    ingests without affecting correctness):
 
@@ -91,11 +93,14 @@ run IDs):
    ```
 
    `catalog --verify` prints a JSON report and exits `0` even when files fail checks.
-   Before registering files, confirm `failures` is empty, `missing_from_disk` is `0`, and
-   product coverage matches the
-   [archive inventory](docs/project/ingestion.md#the-data-on-this-machine) (run
-   `uv run research catalog` to check per-product date coverage). Restore any missing or
-   damaged job folders and rerun verification before continuing:
+   Before registering files, confirm `failures` is empty and `missing_from_disk` is `0`.
+   Run `uv run research catalog` and compare the 10 configured products' dates against the
+   [archive inventory](docs/project/ingestion.md#the-data-on-this-machine) (the five
+   currency products appear under `unconfigured_parents` without date ranges). Because
+   catalog verification checks only discovered, selected files, confirm the complete
+   job-folder inventory against the source archive separately, including overlapping jobs
+   and the RB/NG extracts. Restore any missing or damaged job folders and rerun
+   verification before continuing:
 
    ```sh
    uv run research db migrate
@@ -112,19 +117,30 @@ run IDs):
 
 4. **Rebuild stored market tables** (bars, candles, stats, volatility, swings, rolls):
 
+   The raw archive and derived tables require substantial disk space (see the
+   [archive inventory](docs/project/ingestion.md#the-data-on-this-machine) and
+   [build costs](docs/project/ingestion.md#what-a-build-costs) for measured sizes).
+
    ```sh
    mkdir -p "$HOME/tmp_trading"
    trading_ingest_output=$(mktemp -d "$HOME/tmp_trading/ingest.XXXXXX") &&
      caffeinate -i uv run research ingest run GC SI 2> "$trading_ingest_output/ingest.log"
    # Or all 10 configured products with DBN archives:
    # caffeinate -i uv run research ingest run CL ES GC NG NQ PL RB RTY SI YM 2> "$trading_ingest_output/ingest.log"
-   uv run research ingest plan GC SI
    ```
 
-   Pass the exact same product list to `research ingest plan` as to `research ingest run`,
-   and confirm every expected contract reports `current` with `todo_sessions` equal to `0`.
-   Ingesting all 10 products takes hours and is safe to interrupt; after an interruption,
-   rerun the same `ingest run` command and check `ingest plan` again.
+   Inspect the printed ingest JSON even when the command exits `0`: require `"status":
+   "done"`, or a no-op retry with `"run_id": null` and empty `"results"`. If `status` is
+   `partial` or `failed`, or if an ingest is interrupted, inspect
+   `"$trading_ingest_output/ingest.log"`, resolve the cause, and rerun the same
+   `ingest run` command (see
+   [ingestion troubleshooting](docs/project/ingestion.md#troubleshooting)). Then verify
+   with the exact same product list and check continuous-series coverage:
+
+   ```sh
+   uv run research ingest plan GC SI   # pass the same product list; every contract `current`, `todo_sessions` == 0
+   uv run research ingest status       # confirm continuous-series coverage
+   ```
 
 5. **Generate fresh optional derived folders and `research.run` entries as needed**:
 
